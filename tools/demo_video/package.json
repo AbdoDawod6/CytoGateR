@@ -1,0 +1,14 @@
+{
+  "name": "cytogater-demo-video",
+  "private": true,
+  "type": "module",
+  "description": "Scripted Playwright recording of the CytoGateR demo video",
+  "scripts": {
+    "record": "node record_demo.mjs",
+    "post": "node post.mjs"
+  },
+  "devDependencies": {
+    "ffmpeg-static": "^5.3.0",
+    "playwright": "^1.65.2"
+  }
+}
