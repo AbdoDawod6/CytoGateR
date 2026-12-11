@@ -259,7 +259,7 @@ runBonsaiClustering <- function(marker_data, n_clusters = 8, n_cells = 500,
     if (anyNA(sample_cluster)) stop("Bonsai did not assign every sampled cell to a cluster")
 
     # Every other event takes the cluster of its nearest sampled cell.
-    nearest <- FNN::get.knnx(cells, x, k = 1)$nn.index[, 1]
+    nearest <- nearestRow(cells, x)
     cluster_ids <- sample_cluster[nearest]
     cluster_ids[sample_index] <- sample_cluster
     # Number clusters 1..n by size, matching what identify_cell_populations() expects.
@@ -296,6 +296,17 @@ runBonsaiClustering <- function(marker_data, n_clusters = 8, n_cells = 500,
     warning("Bonsai clustering failed: ", conditionMessage(e))
     NULL
   })
+}
+
+# ---- Nearest analysed event ----
+# For each row of x, the index of its nearest row of ref (Euclidean). FNN's
+# kd-tree is fast in few dimensions but slows down sharply with more: with a
+# 50,000-event reference, 2,000 queries took 0.1 s (kd-tree) vs 0.4 s (brute
+# force) at 8 markers, 0.7 vs 0.5 s at 12 and 12 vs 2 s at 37 (2026-12-02).
+# Both give the same answer, so use whichever is faster for the marker count.
+nearestRow <- function(ref, x) {
+  algorithm <- if (ncol(ref) > 12) "brute" else "kd_tree"
+  FNN::get.knnx(ref, x, k = 1, algorithm = algorithm)$nn.index[, 1]
 }
 
 # ---- Cluster every event in a large file ----
@@ -341,7 +352,7 @@ labelAllEventsInFile <- function(fcs_path, markers, transform, cofactor,
     }
     x <- transformData(ff, markers, transform = transform, cofactor = cofactor)
     x <- sweep(sweep(x, 2, center, "-"), 2, scale_by, "/")
-    nearest <- FNN::get.knnx(ref, x, k = 1)$nn.index[, 1]
+    nearest <- nearestRow(ref, x)
     cl <- ref_clusters[nearest]
     data.table::fwrite(data.frame(event = start:end, cluster = cl), out_csv,
                        append = start > 1L, col.names = start == 1L)

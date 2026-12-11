@@ -127,6 +127,17 @@ performQC <- function(flow_data, qc_settings = list()) {
 
   safe_name <- gsub("[^A-Za-z0-9_.-]", "_", sample_name)
 
+  # flowAI renders its HTML report with rmarkdown, which needs pandoc. Outside
+  # RStudio pandoc is usually not on the path; look for the copy RStudio or
+  # Quarto ships, and if there is none, run QC without the report instead of
+  # failing the whole step.
+  report_note <- NULL
+  if (isTRUE(settings$write_report) && !ensurePandoc()) {
+    settings$write_report <- FALSE
+    report_note <- paste0("No flowAI anomaly report: pandoc was not found. ",
+                          "Install RStudio, Quarto or pandoc to get the report.")
+  }
+
   # ---- Run flowAI -------------------------------------------------------------
   # NOTE: the argument is alphaFR, not alpha. The previous code passed `alpha=`,
   # which only worked via R partial argument matching — fragile and easy to break.
@@ -191,7 +202,8 @@ performQC <- function(flow_data, qc_settings = list()) {
     final_count   = final_count,
     removed_count = removed_count,
     removed_pct   = removed_pct,
-    report_path   = report_path
+    report_path   = report_path,
+    report_note   = report_note
   )
 
   # ---- Failure condition 1: too many anomalies -------------------------------
@@ -236,6 +248,39 @@ performQC <- function(flow_data, qc_settings = list()) {
     error   = NULL,
     metrics = base_metrics
   )
+}
+
+
+#' Make pandoc available to rmarkdown
+#'
+#' rmarkdown finds pandoc on the PATH or through RSTUDIO_PANDOC. When neither
+#' works, point RSTUDIO_PANDOC at a pandoc bundled with RStudio, Positron or
+#' Quarto, if one is installed.
+#' @return TRUE if rmarkdown can now use pandoc.
+ensurePandoc <- function() {
+  if (!requireNamespace("rmarkdown", quietly = TRUE)) return(FALSE)
+  if (rmarkdown::pandoc_available("1.12.3")) return(TRUE)
+
+  exe <- if (.Platform$OS.type == "windows") "pandoc.exe" else "pandoc"
+  roots <- c(
+    Sys.getenv("QUARTO_PATH"),
+    file.path(Sys.getenv("ProgramFiles"), c("RStudio", "Quarto", "Positron")),
+    file.path(Sys.getenv("LOCALAPPDATA"), "Programs", c("RStudio", "Quarto", "Positron")),
+    "/Applications/RStudio.app/Contents", "/Applications/quarto",
+    "/Applications/Positron.app/Contents",
+    "/usr/lib/rstudio", "/usr/lib/rstudio-server", "/opt/quarto"
+  )
+  roots <- roots[nzchar(roots) & dir.exists(roots)]
+  for (root in roots) {
+    hits <- list.files(root, pattern = paste0("^", exe, "$"), recursive = TRUE,
+                       full.names = TRUE, ignore.case = TRUE)
+    for (h in hits) {
+      Sys.setenv(RSTUDIO_PANDOC = dirname(h))
+      rmarkdown::find_pandoc(cache = FALSE)
+      if (rmarkdown::pandoc_available("1.12.3")) return(TRUE)
+    }
+  }
+  FALSE
 }
 
 

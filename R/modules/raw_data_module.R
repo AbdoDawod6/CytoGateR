@@ -1072,9 +1072,10 @@ rawDataModuleServer <- function(id, app_state) {
           writeLines(c(
             "<html><body style='font-family:sans-serif;padding:2em;'>",
             "<h3>No flowAI anomaly report available</h3>",
-            "<p>A report is generated only after quality control has run",
-            "successfully on an FCS file. Run the analysis with",
-            "'Perform Quality Control' enabled, then download again.</p>",
+            if (!is.null(qcState()$report_note)) paste0("<p>", qcState()$report_note, "</p>") else
+            paste("<p>A report is generated only after quality control has run",
+                  "successfully on an FCS file. Run the analysis with",
+                  "'Perform Quality Control' enabled, then download again.</p>"),
             "</body></html>"
           ), file)
           showNotification("No QC report available yet - run QC first.",
@@ -1538,8 +1539,12 @@ rawDataModuleServer <- function(id, app_state) {
             error       = NULL,
             livedead    = results$metrics$livedead,
             sample_name = qc_metrics$sample_name %||% isolate(input$fcsFile$name),
-            report_path = qc_metrics$report_path
+            report_path = qc_metrics$report_path,
+            report_note = qc_metrics$report_note
           ))
+          if (!is.null(qc_metrics$report_note)) {
+            showNotification(qc_metrics$report_note, type = "warning", duration = 10)
+          }
         }
 
         processedData(results)

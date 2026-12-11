@@ -52,22 +52,37 @@ fcsDataLayout <- function(datapath) {
        endian = if (startsWith(gsub(" ", "", kw[["$BYTEORD"]]), "4,3,2,1") ||
                     startsWith(gsub(" ", "", kw[["$BYTEORD"]]), "2,1")) "big" else "little",
        signed = type != "I" || bytes == 4L,
+       ranges = suppressWarnings(as.numeric(kw[paste0("$P", seq_len(n_par), "R")])),
        channels = as.character(kw[paste0("$P", seq_len(n_par), "N")]))
 }
 
 #' Read events start..end (1-based) straight from the FCS data segment.
 #' read.FCS(which.lines = ...) seeks once per event, which took ~5 s per
 #' 20,000 events; this reads one contiguous block (~1 s for 2,000,000).
+#' Values match flowCore::read.FCS(transformation = FALSE) with its defaults,
+#' which the app uses for files of up to 500,000 events, so a file is read the
+#' same way whatever its size:
+#' - integer data keeps only the bits $PnR needs (a 16-bit field with
+#'   $PnR 1024 keeps 10 bits), as the FCS standard says;
+#' - values above $PnR are set to $PnR (truncate_max_range = TRUE).
 #' @return numeric matrix, events x channels, raw (untransformed) values
-readFCSEventBlock <- function(datapath, start, end, layout = fcsDataLayout(datapath)) {
+readFCSEventBlock <- function(datapath, start, end, layout = fcsDataLayout(datapath),
+                              truncate_max_range = TRUE) {
   n <- end - start + 1L
   con <- file(datapath, "rb")
   on.exit(close(con))
   seek(con, layout$begin + (start - 1) * layout$n_par * layout$bytes)
   values <- readBin(con, layout$what, n = n * layout$n_par, size = layout$bytes,
                     signed = layout$signed, endian = layout$endian)
-  if (layout$what == "integer" && !layout$signed) values <- as.numeric(values)
   m <- matrix(as.numeric(values), ncol = layout$n_par, byrow = TRUE)
+  ranges <- layout$ranges %||% rep(NA_real_, layout$n_par)
+  for (j in which(!is.na(ranges) & ranges > 0)) {
+    if (layout$what == "integer") {
+      used_bits <- ceiling(log2(ranges[j]))
+      if (used_bits < layout$bytes * 8) m[, j] <- m[, j] %% 2^used_bits
+    }
+    if (truncate_max_range) m[m[, j] > ranges[j], j] <- ranges[j]
+  }
   colnames(m) <- layout$channels
   m
 }

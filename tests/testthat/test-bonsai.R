@@ -119,6 +119,17 @@ test_that("formatDuration gives readable run times", {
   expect_equal(formatDuration(400000), "4.6 days")
 })
 
+test_that("nearestRow finds the nearest reference event at few and many markers", {
+  skip_if_not_installed("FNN")
+  set.seed(5)
+  for (d in c(5, 20)) {  # kd-tree below 13 markers, brute force above
+    ref <- matrix(rnorm(2000 * d), ncol = d)
+    x <- matrix(rnorm(300 * d), ncol = d)
+    brute <- apply(x, 1, function(q) which.min(colSums((t(ref) - q)^2)))
+    expect_equal(nearestRow(ref, x), brute)
+  }
+})
+
 # ---- End to end (runs Bonsai) ----
 
 test_that("Bonsai clusters known populations and every event gets a cluster", {
