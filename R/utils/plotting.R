@@ -522,7 +522,7 @@ createSignatureMarkerHeatmap <- function(control_centers, treated_centers,
   }
   
   combined_long <- combined_centers %>%
-    select(-all_of(cols_to_exclude)) %>%
+    dplyr::select(-all_of(cols_to_exclude)) %>%
     pivot_longer(cols = all_of(markers), names_to = "Marker", values_to = "Expression")
   
   # Scale expression values for heatmap

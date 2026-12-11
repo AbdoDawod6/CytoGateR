@@ -1431,7 +1431,7 @@ compensationModuleServer <- function(id, app_state) {
       
       showNotification("Computing spillover matrix...", id = "spillover_msg", duration = NULL)
       
-      future_promise({
+      future_promise(seed = TRUE, {
         tryCatch({
           assigned_channels <- setdiff(names(file_assignments_capture), "unstained")
           assigned_channels <- assigned_channels[!is.na(assigned_channels)]
@@ -1622,7 +1622,8 @@ compensationModuleServer <- function(id, app_state) {
       tryCatch({
         if (!is.null(values$current_matrix)) {
           # Get fluorophore names safely
-          fluorophores <- if (!is.null(values$group_assignments)) {
+          # (group_assignments starts as an empty list, not NULL)
+          fluorophores <- if (length(values$group_assignments) > 0) {
             names(values$group_assignments)
           } else if (!is.null(colnames(values$current_matrix))) {
             colnames(values$current_matrix)
@@ -1642,17 +1643,14 @@ compensationModuleServer <- function(id, app_state) {
           matrix_rows <- if (!is.null(values$current_matrix)) nrow(values$current_matrix) else 0
           matrix_cols <- if (!is.null(values$current_matrix)) ncol(values$current_matrix) else 0
           
-          # Get assignment count safely
-          assignment_count <- if (!is.null(values$file_assignments)) {
-            max(0, length(values$file_assignments) - 1)  # -1 for unstained
-          } else {
-            0
-          }
-          
-          paste0("✓ Matrix computed successfully\n",
+          source_line <- switch(values$matrix_source %||% "computed",
+                                "uploaded" = "✓ Matrix uploaded",
+                                "✓ Matrix computed successfully")
+
+          paste0(source_line, "\n",
                  "✓ Dimensions: ", matrix_rows, "×", matrix_cols, "\n",
                  "✓ Fluorophores: ", paste(fluorophores, collapse = ", "), "\n",
-                 "✓ Total channels compensated: ", assignment_count)
+                 "✓ Channels compensated: ", matrix_cols)
           
         } else if (!is.null(values$validated_assignment) && isTRUE(values$validated_assignment)) {
           # Get assigned groups safely
@@ -1768,8 +1766,9 @@ compensationModuleServer <- function(id, app_state) {
         message("Edit info - Row: ", info$row, " Col: ", info$col, " Value: ", info$value)
         new_matrix <- values$current_matrix
         
-        # DT uses 0-based column indexing, where column 0 is Channel, 1+ are matrix columns
-        row_idx <- info$row + 1  # Convert from 0-based to 1-based
+        # DT reports 1-based rows and 0-based columns; column 0 is Channel,
+        # 1+ are the matrix columns.
+        row_idx <- info$row
         col_idx <- info$col      # Column index in the datatable (0 = Channel, 1+ = matrix)
         new_value <- as.numeric(info$value)
         
@@ -2017,7 +2016,7 @@ compensationModuleServer <- function(id, app_state) {
       
       showNotification("Running QC analysis...", id = "qc_msg", duration = NULL)
       
-      future_promise({
+      future_promise(seed = TRUE, {
         tryCatch({
           performCompensationQC(
             file_assignments = qc_file_assignments,
@@ -2107,7 +2106,7 @@ compensationModuleServer <- function(id, app_state) {
       
       showNotification("Generating compensated experimental files...", id = "comp_auto_msg", duration = NULL)
       
-      future_promise({
+      future_promise(seed = TRUE, {
         tryCatch({
           computeCompensatedFiles(auto_matrix, auto_uploaded$name, auto_uploaded$datapath, auto_experimental)
         }, error = function(e) {
@@ -2161,7 +2160,7 @@ compensationModuleServer <- function(id, app_state) {
       
       showNotification("Generating compensated experimental files...", id = "comp_manual_msg", duration = NULL)
       
-      future_promise({
+      future_promise(seed = TRUE, {
         tryCatch({
           computeCompensatedFiles(manual_matrix, manual_uploaded$name, manual_uploaded$datapath, manual_experimental)
         }, error = function(e) {
@@ -2453,6 +2452,12 @@ compensationModuleServer <- function(id, app_state) {
       }
     )
     
+    # Step 02 for every analysis: the Data Upload & QC and Analysis tabs apply
+    # this matrix before preprocessing (resolveSpillover(), pipeline_utils.R).
+    observe({
+      app_state$spillover_matrix <- values$current_matrix
+    })
+
     # Return reactive values for use by other modules
     return(list(
       spillover_matrix = reactive(values$current_matrix),

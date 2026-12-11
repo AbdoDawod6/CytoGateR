@@ -124,6 +124,9 @@ slower), same transform + the sample's scaling, nearest analysed event's cluster
 
 ## Testing Approach
 
+0. **Suite** — `tests/testthat/helper-app.R` loads the whole app (global.R) once with
+   sequential futures; `test-module-wiring.R` drives every tab's server with testServer and
+   `run_promises()` (see docs/testing.md). Keep every test file runnable alone.
 1. **Unit tests** — standalone R, not Shiny (see IMPLEMENTATION_SUMMARY.md)
 2. **Integration tests** — full Shiny flow with toy FCS data
 3. **Edge cases** — <3 clusters, missing config, session closure, subprocess failure

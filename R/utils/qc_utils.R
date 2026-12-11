@@ -312,12 +312,15 @@ locateQCReport <- function(report_dir, safe_name) {
 #' @param qc_metrics   metrics list from performQC(); may be NULL
 #' @param qc_status    status string from performQC(); may be NULL
 #' @param livedead     Optional list(removed = <int>, applied = <logical>)
+#' @param gating       Optional list(applied, population, initial_count,
+#'   final_count) from applyGateTree(): events outside the analysed population
 #' @param sample_name  Sample label
 #' @return data.frame with columns Metric, Events, Percent, Status
 buildQCSummaryTable <- function(qc_metrics = NULL,
                                 qc_status  = NULL,
                                 livedead   = NULL,
-                                sample_name = "sample") {
+                                sample_name = "sample",
+                                gating     = NULL) {
 
   loaded <- if (!is.null(qc_metrics$initial_count)) qc_metrics$initial_count else NA_integer_
 
@@ -361,10 +364,25 @@ buildQCSummaryTable <- function(qc_metrics = NULL,
     stringsAsFactors = FALSE
   )
 
-  # Row 4 — final N
+  # Row 4 — events outside the gated population (Interactive Gating)
+  gate_applied <- isTRUE(gating$applied)
+  gate_removed <- if (gate_applied) gating$initial_count - gating$final_count else NA_integer_
+  rows[[4]] <- data.frame(
+    Metric  = if (gate_applied) paste("Removed: outside gate", gating$population) else
+                "Removed: outside gate",
+    Events  = fmt(gate_removed),
+    Percent = pct(gate_removed),
+    Status  = if (gate_applied) QC_STATUS$PASS else QC_STATUS$SKIP,
+    stringsAsFactors = FALSE
+  )
+
+  # Row 5 — final N
   final_n <- if (!is.null(qc_metrics$final_count)) qc_metrics$final_count else NA_integer_
   if (!is.na(final_n) && ld_applied && !is.na(ld_removed)) {
     final_n <- final_n - ld_removed
+  }
+  if (!is.na(final_n) && gate_applied && !is.na(gate_removed)) {
+    final_n <- final_n - gate_removed
   }
   final_status <- if (identical(qc_status, QC_STATUS$ERROR)) {
     QC_STATUS$ERROR
@@ -376,7 +394,7 @@ buildQCSummaryTable <- function(qc_metrics = NULL,
   } else {
     QC_STATUS$OK
   }
-  rows[[4]] <- data.frame(
+  rows[[5]] <- data.frame(
     Metric  = "Final events for analysis",
     Events  = fmt(final_n),
     Percent = pct(final_n),

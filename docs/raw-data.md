@@ -22,6 +22,20 @@ has_children: true
 
 The Raw Data module serves as your starting point for flow cytometry analysis, providing essential preprocessing and initial visualization capabilities.
 
+## Analysis order
+
+Every run follows the same fixed order. The sidebar boxes are numbered to match:
+
+1. **01 Quality Control**: flowAI checks the raw, uncompensated events and removes anomalies.
+2. **02 Compensation**: the matrix from the Compensation tab is applied. If there is none, or it does not match the file's channels, the file's own `$SPILLOVER`/`$SPILL` matrix is used. The box shows which one the next run will use.
+3. **03 Preprocessing**: the optional live/dead filter (keeps events at or below the threshold on the chosen channel), then the arcsinh transformation.
+4. **04 Population to analyse**: pick a gate from the Interactive Gating tab, or "All events". The gate tree is replayed on this file, and only events inside the gate go on to sampling.
+5. **05 Dimensionality reduction and clustering**: run on the sampled, scaled events of that population.
+
+"Cluster all N events" in the Bonsai Tree tab reapplies compensation, live/dead and the gate to the whole file. Events they exclude get no cluster.
+
+To gate before clustering: run once with "All events", draw gates in Interactive Gating (data source "existing"), choose the gate in box 04, and run again.
+
 ## File Upload
 
 **Upload Data Tab:**

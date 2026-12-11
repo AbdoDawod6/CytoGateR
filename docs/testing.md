@@ -16,6 +16,28 @@ Run all commands from the project root.
 Rscript -e "source('renv/activate.R'); testthat::test_dir('tests/testthat')"
 ```
 
+Run it from RStudio, PowerShell or cmd. Under Git Bash, R's home folder is
+`C:/Users/<you>` rather than `Documents`, so it does not read the
+`.Renviron` that holds the Bonsai settings and the Bonsai end-to-end test skips.
+
+`tests/testthat/helper-app.R` loads the app exactly as `app.R` does (`global.R`:
+every package, every file in `R/utils` and `R/modules`), once per R process, so
+every test file sees the same code whether it runs alone or in the suite. It
+switches futures to the sequential plan so async work runs in the test process.
+
+`test-module-wiring.R` runs every tab's server (`shiny::testServer`) with the
+inputs a user sets, from upload to result, and checks what each tab hands to
+the next:
+
+| Tab | Checked |
+|---|---|
+| Data Upload & QC | 01-05 step order; QC; live/dead; CSV input; t-SNE, UMAP, PCA, MDS; K-means, DBSCAN, FlowSOM, Phenograph; same result on every run; cluster merge and reset; "Cluster all N events" |
+| Compensation | matrix computed from single-stain controls matches the known spill; uploaded matrix; cell edits land on the edited cell; reset; the matrix reaches the other tabs |
+| Interactive Gating | gates drawn on the Data Upload run (brush and clicks); new files compensated with the tab's matrix; every gate type (rectangle, polygon, ellipse, interval, threshold, boundary, quadrant) replays in the analysis with the GatingSet's exact counts |
+| Analysis (batch) | QC, compensation, gate tree on every sample; gaussNorm with t-SNE, UMAP, PCA; clustering per sample |
+| Results & Export | loads the Data Upload tab's processed-data export; every analysis and plot type |
+| Settings | applied plot settings reach the other tabs |
+
 Includes `test-fcs-formats.R`. CytoGateR reads files over 500,000 events, and
 every event for "Cluster all N events", with its own fast block reader
 (`readFCSEventBlock()`) instead of flowCore. These tests write each list-mode

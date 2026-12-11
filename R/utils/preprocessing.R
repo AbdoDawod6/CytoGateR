@@ -243,7 +243,11 @@ transformData <- function(flow_data, markers, transform = TRUE, cofactor = 5) {
   if (inherits(flow_data, "flowFrame")) {
     exprs_data <- exprs(flow_data)[, markers, drop = FALSE]
   } else {
-    exprs_data <- as.matrix(flow_data[, markers, drop = FALSE])
+    # CSV/TSV input arrives as a data.table (fread), which does not take
+    # data.frame-style [, cols, drop] column selection.
+    missing <- setdiff(markers, colnames(flow_data))
+    if (length(missing)) stop("Markers not found in the data: ", paste(missing, collapse = ", "))
+    exprs_data <- as.matrix(as.data.frame(flow_data)[, markers, drop = FALSE])
   }
   
   # Apply transformation if requested
@@ -283,140 +287,127 @@ asinhTransform <- function(x, cofactor = 5) {
   asinh(x / cofactor)
 }
 
-# Main preprocessing pipeline function
+# Main preprocessing pipeline: steps 01-04 of CytoGateR's architecture, in
+# order, then the analysis input (step 05 runs on $scaled_data):
+#   01 QC (flowAI)            on the events as read from the file
+#   02 Compensation           Compensation tab's matrix, else the file's $SPILL
+#   03 Preprocessing          live/dead event filter, arcsinh transformation
+#   04 Gating                 keep the chosen population of the gate tree
+#   -> sample n_events of the gated events and scale them for analysis
+# Cross-sample normalisation (batch) runs on the sampled events before scaling;
+# see batch_analysis_module.R.
+#' @param preprocessing_params list:
+#'   markers             channels to analyse (required)
+#'   perform_qc, qc_settings
+#'   perform_compensation TRUE: apply resolveSpillover(); FALSE: never
+#'   spillover_matrix    the Compensation tab's matrix (NULL: none built)
+#'   livedead            list(channel, threshold); NULL or channel "None": off
+#'   gate_tree, population  from extractGateTree(); NULL/"root": all events
+#'   transform, cofactor, n_events, scale_data, seed
 preprocessFlowData <- function(input_data, preprocessing_params = list()) {
-  # Default parameters
   default_params <- list(
     markers = NULL,  # Must be provided
     transform = TRUE,
     cofactor = 5,
     n_events = 5000,
     perform_qc = TRUE,
-    perform_gating = TRUE,
-    perform_compensation = FALSE,
+    perform_gating = TRUE,   # step 04; with no gate tree every event is kept
+    perform_compensation = TRUE,
     spillover_matrix = NULL,
+    livedead = NULL,
+    gate_tree = NULL,
+    population = NULL,
     scale_data = TRUE,
     qc_settings = list(),
-    gates = list(),
     seed = 123
   )
-  
-  # Merge with user-provided parameters
   params <- modifyList(default_params, preprocessing_params)
-  
-  # Check for required parameters
   if (is.null(params$markers)) {
     stop("Markers must be provided for preprocessing")
   }
-  
-  # Initialize results tracking
-  results <- list(
-    raw_data = input_data,
-    metrics = list()
-  )
-  
-  # Step 1: Compensation (applied first, before QC and gating)
-  if (params$perform_compensation && !is.null(params$spillover_matrix)) {
-    compensation_result <- applyCompensation(input_data, params$spillover_matrix)
-    results$compensated_data <- compensation_result$data
-    results$metrics$compensation <- list(
-      applied = compensation_result$compensated,
-      message = compensation_result$message
-    )
-    # Use compensated data for subsequent steps
-    current_data <- results$compensated_data
-    
-    # MEMORY OPTIMIZATION: Clear intermediate compensation objects
-    compensation_result <- NULL
-    gc(verbose = FALSE)
-    
-  } else {
-    results$compensated_data <- input_data
-    results$metrics$compensation <- list(
-      applied = FALSE,
-      message = "Compensation not requested or no spillover matrix provided"
-    )
-    current_data <- input_data
-  }
-  
-  # Step 2: Quality Control
-  if (params$perform_qc) {
-    qc_result <- performQC(current_data, params$qc_settings)
 
-    # §6.4 No Silent Fallbacks — if QC could not be applied, stop the pipeline.
-    # Previously performQC() reverted to unfiltered data with a console warning,
-    # so the user saw results that looked QC'd but were not. Throwing here
-    # propagates to the promise rejection handler and shows a UI error.
+  results <- list(raw_data = input_data, metrics = list(),
+                  steps = character(0))  # the steps in the order they ran
+
+  # ---- 01 Quality control ----------------------------------------------------
+  if (params$perform_qc) {
+    qc_result <- performQC(input_data, params$qc_settings)
+    # §6.4 No Silent Fallbacks: if QC could not be applied, stop the pipeline
+    # (the promise rejection handler shows the error in the UI).
     if (identical(qc_result$status, QC_STATUS$ERROR) || is.null(qc_result$data)) {
       stop(qc_result$error %||% "Quality control failed for this sample.")
     }
-
-    results$qc_data       <- qc_result$data
-    results$metrics$qc    <- qc_result$metrics
+    results$qc_data <- qc_result$data
+    results$metrics$qc <- qc_result$metrics
     results$metrics$qc$status <- qc_result$status
-    
-    # MEMORY OPTIMIZATION: Clear intermediate QC objects
     qc_result <- NULL
-    gc(verbose = FALSE)
-    
   } else {
-    results$qc_data <- current_data
+    results$qc_data <- input_data
   }
-  
-  # # Step 3: Gating (commented out - using dedicated gating module)
-  # if (params$perform_gating) {
-  #   gating_result <- performGating(results$qc_data, params$gates)
-  #   results$gated_data <- gating_result$data
-  #   results$metrics$gating <- gating_result$metrics
-  # } else {
-  #   results$gated_data <- results$qc_data
-  # }
-  
-  # For now, use QC data as gated data since gating is disabled
-  results$gated_data <- results$qc_data
-  
-  # Step 4: Transform data
-  transformed_data <- transformData(
-    results$gated_data, 
-    params$markers, 
-    params$transform, 
-    params$cofactor
-  )
-  results$transformed_data <- transformed_data
-  
-  # MEMORY OPTIMIZATION: Clear data no longer needed for downstream steps
-  # Keep gated_data reference but clear current_data working variable
-  current_data <- NULL
-  gc(verbose = FALSE)
-  
-  # Step 5: Sample cells
-  sampled_result <- sampleCells(transformed_data, params$n_events, params$seed)
+  results$steps <- c(results$steps, "qc")
+
+  # ---- 02 Spillover compensation ---------------------------------------------
+  spill <- if (isTRUE(params$perform_compensation)) {
+    resolveSpillover(results$qc_data, params$spillover_matrix)
+  } else {
+    list(matrix = NULL, source = "none", message = "Compensation turned off")
+  }
+  if (!is.null(spill$matrix)) {
+    comp <- applyCompensation(results$qc_data, spill$matrix)
+    if (!isTRUE(comp$compensated)) {
+      stop("Compensation failed: ", comp$message %||% "unknown error")
+    }
+    results$compensated_data <- comp$data
+    comp <- NULL
+  } else {
+    results$compensated_data <- results$qc_data
+  }
+  results$compensation_matrix <- spill$matrix
+  results$metrics$compensation <- list(applied = !is.null(spill$matrix), source = spill$source,
+                                       message = spill$message)
+  results$steps <- c(results$steps, "compensation")
+
+  # ---- 03 Preprocessing: event filtering and transformation ------------------
+  ld <- applyLiveDeadFilter(results$compensated_data, params$livedead$channel,
+                            params$livedead$threshold)
+  results$pregate_data <- ld$data       # what the Interactive Gating tab gates
+  results$metrics$livedead <- ld$metrics
+  ld <- NULL
+  transformed_all <- transformData(results$pregate_data, params$markers,
+                                   params$transform, params$cofactor)
+  results$steps <- c(results$steps, "livedead", "transform")
+
+  # ---- 04 Gating ---------------------------------------------------------------
+  gate <- if (isTRUE(params$perform_gating)) {
+    applyGateTree(results$pregate_data, params$gate_tree, params$population)
+  } else {
+    applyGateTree(results$pregate_data, NULL, NULL)
+  }
+  results$gated_data <- gate$data
+  results$metrics$gating <- gate$metrics
+  # Population labels are scored against all live events, gated or not
+  # (identify_cell_populations(reference = )), so a cluster gets the same
+  # label whichever gate or how many clusters; in the units of $scaled_data.
+  results$population_reference <- populationReference(transformed_all)
+  results$transformed_data <- transformed_all[gate$indices, , drop = FALSE]
+  transformed_all <- NULL
+  gate <- NULL
+  results$steps <- c(results$steps, "gating")
+
+  # ---- Analysis input: sample, then scale --------------------------------------
+  sampled_result <- sampleCells(results$transformed_data, params$n_events, params$seed)
   results$sampled_data <- sampled_result$data
   results$sampled_indices <- sampled_result$indices
-  
-  # MEMORY OPTIMIZATION: Clear large transformed_data object after sampling
-  transformed_data <- NULL
-  sampled_result$data <- NULL  # Keep only indices if needed
+  sampled_result <- NULL
+  results$transformed_data <- NULL  # large; the sample is what is analysed
+  results$scaled_data <- if (params$scale_data) scale(results$sampled_data) else results$sampled_data
+  results$population_reference <- scaleReference(results$population_reference, results$scaled_data)
+  results$steps <- c(results$steps, "sample", if (params$scale_data) "scale")
+
   gc(verbose = FALSE)
-  
-  # Step 6: Scale data
-  if (params$scale_data) {
-    results$scaled_data <- scale(results$sampled_data)
-  } else {
-    results$scaled_data <- results$sampled_data
-  }
-  
-  # MEMORY OPTIMIZATION: Final cleanup of intermediate objects that may still be in memory
-  # Clear any large intermediate objects we no longer need
-  if (exists("compensation_result")) compensation_result <- NULL
-  if (exists("qc_result")) qc_result <- NULL
-  if (exists("gating_result")) gating_result <- NULL
-  
-  # Final garbage collection before returning
-  gc(verbose = FALSE)
-  
-  return(results)
+  results
 }
+
 
 # Function to apply preprocessing to both control and treated samples for comparison
 preprocessComparisonData <- function(control_data, treated_data, preprocessing_params = list()) {

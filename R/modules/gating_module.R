@@ -745,6 +745,22 @@ gatingModuleServer <- function(id, app_state, raw_data_results) {
       return(NULL)
     }
     
+    # Step 04 for every analysis: publish the gate tree so the Data Upload & QC
+    # and Analysis tabs can analyse a gated population (applyGateTree()).
+    # Gates added to the GatingSet apply to all its samples, so the first
+    # sample's tree is the tree.
+    observe({
+      values$hierarchy_trigger
+      gs <- values$current_gs
+      app_state$gate_tree <- if (is.null(gs)) NULL else tryCatch(
+        extractGateTree(gs[[1]]),
+        error = function(e) {
+          showNotification(paste("The gate tree cannot be used for analysis:", conditionMessage(e)),
+                           type = "warning", duration = 8)
+          NULL
+        })
+    })
+
     # NEW: Simplified population count function using GatingHierarchy
     getPopulationCounts <- function(gh = NULL) {
       if (is.null(gh)) gh <- getCurrentGH()
@@ -871,20 +887,16 @@ gatingModuleServer <- function(id, app_state, raw_data_results) {
         # Use data from raw data module - need the original flow data, not processed matrices
         processed_data <- raw_data_results$processed_data()
         if (!is.null(processed_data)) {
-          # Try to get the flowSet from qc_data or gated_data (these should be flowCore objects)
-          if (!is.null(processed_data$qc_data) && is(processed_data$qc_data, "flowSet")) {
-            return(processed_data$qc_data)
-          } else if (!is.null(processed_data$gated_data) && is(processed_data$gated_data, "flowSet")) {
-            return(processed_data$gated_data)
-          } else if (!is.null(processed_data$raw_data) && is(processed_data$raw_data, "flowSet")) {
-            return(processed_data$raw_data)
+          # Step 03 output of the Data Upload & QC run: QC'd, compensated,
+          # live events (all of them, before any gate), so gates are drawn on
+          # exactly the events the analysis gates.
+          if (inherits(processed_data$pregate_data, "flowFrame")) {
+            name <- tools::file_path_sans_ext(processed_data$file_name %||% "sample")
+            return(flowCore::flowSet(setNames(list(processed_data$pregate_data), name)))
           } else {
-            # More helpful error message
-            available_data <- names(processed_data)[!sapply(processed_data, is.null)]
             showNotification(
-              paste("No flowSet data found from Raw Data module.", 
-                    "Available data types:", paste(available_data, collapse = ", "),
-                    "Please run analysis in Raw Data tab first, or use 'Load new FCS files' option."), 
+              paste("The Data Upload & QC tab has no FCS events to gate yet.",
+                    "Run the analysis there on an FCS file first, or use 'Load new FCS files'."),
               type = "warning", duration = 8)
             return(NULL)
           }
@@ -945,37 +957,22 @@ gatingModuleServer <- function(id, app_state, raw_data_results) {
           stop("Unsupported data type for gating")
         }
         
-        # Apply compensation if available from raw data module
-        if (input$data_source == "existing") {
-          processed_data <- raw_data_results$processed_data()
-          if (!is.null(processed_data) && !is.null(processed_data$compensation_matrix)) {
-            gs <- compensate(gs, processed_data$compensation_matrix)
-          }
-        } else {
-          # For uploaded files, try to extract compensation from first file
-          if (is(data, "flowSet")) {
-            comp_matrix <- description(data[[1]])$SPILL
-            if (!is.null(comp_matrix)) {
-              gs <- compensate(gs, comp_matrix)
-            }
+        # Step 02 compensation. Data from the Data Upload & QC tab is already
+        # compensated. New files get the same matrix the analysis would use:
+        # the Compensation tab's, else the file's own $SPILL.
+        if (input$data_source != "existing" && is(data, "flowSet")) {
+          sp <- resolveSpillover(data[[1]], app_state$spillover_matrix)
+          if (!is.null(sp$matrix)) {
+            gs <- compensate(gs, compensation(sp$matrix))
+            showNotification(sp$message, type = "message", duration = 5)
           }
         }
-        
-        # Apply transformations (logicle for fluorescent channels)
+
+        # Biexponential display/gating scale for fluorescence channels (scatter,
+        # Width, Height stay linear). The analysis replays gates with the same
+        # transform (applyGatingTransform(), pipeline_utils.R).
         channels <- colnames(gs)
-        # Only exclude scatter parameters and technical parameters for transformation
-        # Time and viability dyes (AViD, Live/Dead, etc.) should be available for gating
-        fluor_channels <- channels[!grepl("FSC|SSC|Width|Height", channels, ignore.case = TRUE)]
-        
-        if (length(fluor_channels) > 0) {
-          # Create logicle transformations
-          trans_list <- lapply(fluor_channels, function(ch) {
-            flowjo_biexp_trans()
-          })
-          names(trans_list) <- fluor_channels
-          trans <- transformerList(fluor_channels, trans_list)
-          gs <- transform(gs, trans)
-        }
+        gs <- applyGatingTransform(gs)
         
         # Initialize GatingSet with recompute (GatingHierarchy will handle population counting)
         tryCatch({
@@ -1045,7 +1042,10 @@ gatingModuleServer <- function(id, app_state, raw_data_results) {
         values$initialization_in_progress <- FALSE
         message("GatingSet initialization failed, flag cleared")
       })
-    }, ignoreInit = TRUE, ignoreNULL = TRUE)
+    # No ignoreInit: Shiny skips the first run whose data is not NULL, so with
+    # "Load new FCS files" chosen first the first upload was never gated.
+    # ignoreNULL and the current_gs guard above cover the empty and repeat cases.
+    }, ignoreNULL = TRUE)
     
     # Data status indicator
     output$data_status <- reactive({

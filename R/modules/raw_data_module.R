@@ -73,22 +73,67 @@ rawDataModuleUI <- function(id) {
           uiOutput(ns("markerSelectUI"))
         ),
         
-        # Data Transformation Section
+        # The boxes below follow the analysis order; every run goes through
+        # them top to bottom (preprocessFlowData()).
+
+        # 01 Quality Control
         shinydashboard::box(
-          title = "Data Transformation", status = "success", solidHeader = TRUE,
+          title = "01 Quality Control", status = "warning", solidHeader = TRUE,
           width = 12, collapsible = TRUE,
-          
           div(class = "parameter-group",
-            h5(icon("magic"), "Transformation Parameters"),
-            checkboxInput(ns("transform"), "Apply arcsinh transformation", value = TRUE),
-            numericInput(ns("cofactor"), "Transformation cofactor", value = 5, min = 1, max = 10),
-            numericInput(ns("nEvents"), "Number of events to analyze", value = 5000, min = 100, step = 100)
+            h5(icon("shield-alt"), "Quality Control"),
+            checkboxInput(ns("performQC"), "Perform Quality Control", value = TRUE),
+            uiOutput(ns("qcSettingsUI"))
           )
         ),
-        
-        # Dimensionality Reduction Section
+
+        # 02 Spillover compensation
         shinydashboard::box(
-          title = "Dimensionality Reduction", status = "info", solidHeader = TRUE,
+          title = "02 Compensation", status = "info", solidHeader = TRUE,
+          width = 12, collapsible = TRUE,
+          div(class = "parameter-group",
+            checkboxInput(ns("applyCompensation"), "Apply spillover compensation", value = TRUE),
+            uiOutput(ns("compensationStatusUI"))
+          )
+        ),
+
+        # 03 Preprocessing: transformation and event filtering
+        shinydashboard::box(
+          title = "03 Preprocessing", status = "success", solidHeader = TRUE,
+          width = 12, collapsible = TRUE,
+
+          div(class = "parameter-group",
+            h5(icon("magic"), "Transformation"),
+            checkboxInput(ns("transform"), "Apply arcsinh transformation", value = TRUE),
+            numericInput(ns("cofactor"), "Transformation cofactor", value = 5, min = 1, max = 10)
+          ),
+          div(class = "parameter-group",
+            h5(icon("filter"), "Live/dead filter"),
+            uiOutput(ns("liveDeadMarkerUI")),
+            uiOutput(ns("liveDeadControlsUI")),
+            uiOutput(ns("liveDeadHistogramUI")),
+            helpText("Events above the threshold (dead cells) are removed. The threshold ",
+                     "applies to compensated values, as shown in the histogram.")
+          )
+        ),
+
+        # 04 Gating: which population is analysed
+        shinydashboard::box(
+          title = "04 Population to analyse", status = "warning", solidHeader = TRUE,
+          width = 12, collapsible = TRUE,
+          div(class = "parameter-group",
+            uiOutput(ns("populationSelectUI")),
+            helpText("Populations come from the Interactive Gating tab. Gate there using ",
+                     "'Use data from Data Upload & QC' so the gates are drawn on the same ",
+                     "QC'd, compensated, live events."),
+            numericInput(ns("nEvents"), "Number of events to analyze", value = 5000, min = 100, step = 100),
+            helpText("Sampled from the chosen population.")
+          )
+        ),
+
+        # 05 Analysis: dimensionality reduction
+        shinydashboard::box(
+          title = "05 Dimensionality Reduction", status = "info", solidHeader = TRUE,
           width = 12, collapsible = TRUE,
           
           # Method selection
@@ -103,23 +148,9 @@ rawDataModuleUI <- function(id) {
           uiOutput(ns("dimensionalityMethodsUI"))
         ),
         
-        # Quality Control Section (Gating moved to dedicated module)
+        # 05 Analysis: clustering
         shinydashboard::box(
-          title = "Quality Control", status = "warning", solidHeader = TRUE,
-          width = 12, collapsible = TRUE,
-          
-          # QC options
-          div(class = "parameter-group",
-            h5(icon("shield-alt"), "Quality Control"),
-            checkboxInput(ns("performQC"), "Perform Quality Control", value = TRUE),
-            # Replace conditionalPanel with server-side rendering
-            uiOutput(ns("qcSettingsUI"))
-          ),
-        ),
-        
-        # Clustering Section
-        shinydashboard::box(
-          title = "Clustering Analysis", status = "success", solidHeader = TRUE,
+          title = "05 Clustering Analysis", status = "success", solidHeader = TRUE,
           width = 12, collapsible = TRUE,
           
           # Add clustering module UI
@@ -472,11 +503,11 @@ rawDataModuleServer <- function(id, app_state) {
     
     # Live/Dead marker selection UI
     output$liveDeadMarkerUI <- renderUI({
-      req(rawFCS())
+      req(fcsMeta())
       
       # Get marker choices based on data type
-      if (inherits(rawFCS(), "flowFrame")) {
-        fcs_data <- rawFCS()
+      if (inherits(fcsMeta(), "flowFrame")) {
+        fcs_data <- fcsMeta()
         params <- parameters(fcs_data)
         parameter_names <- colnames(exprs(fcs_data))
         parameter_descriptions <- params$desc[match(parameter_names, params$name)]
@@ -532,7 +563,7 @@ rawDataModuleServer <- function(id, app_state) {
                     selected = default_selection)
       } else {
         selectInput(session$ns("liveDeadMarkerSelect"), "Select Live/Dead Marker:", 
-                    choices = c("None", colnames(rawFCS())), 
+                    choices = c("None", colnames(fcsMeta())), 
                     selected = "None")
       }
     })
@@ -576,10 +607,61 @@ rawDataModuleServer <- function(id, app_state) {
       current_clusters = NULL,
       current_mapping = NULL
     ))
-    
+
+    # ---- 02 Compensation: which matrix a run will use --------------------------
+    # The Compensation tab publishes its matrix in app_state$spillover_matrix.
+    spilloverChoice <- reactive({
+      req(fcsMeta())
+      if (!isTRUE(input$applyCompensation)) {
+        return(list(matrix = NULL, source = "none", message = "Compensation turned off"))
+      }
+      resolveSpillover(fcsMeta(), app_state$spillover_matrix)
+    })
+
+    output$compensationStatusUI <- renderUI({
+      req(input$fcsFile)
+      sp <- spilloverChoice()
+      cls <- if (is.null(sp$matrix)) "alert alert-warning" else "alert alert-success"
+      div(class = cls, style = "font-size: 12px; padding: 6px; margin-bottom: 0;",
+          icon(if (is.null(sp$matrix)) "exclamation-triangle" else "check"), " Next run: ", sp$message,
+          if (identical(sp$source, "file ($SPILL)"))
+            tags$div("Build or load a matrix in the Compensation tab to use it instead."))
+    })
+
+    # Events for the live/dead preview: as the filter will see them, i.e.
+    # after compensation (QC removes whole time bins and does not change values).
+    liveDeadPreviewData <- reactive({
+      ff <- rawFCS()
+      sp <- spilloverChoice()
+      if (inherits(ff, "flowFrame") && !is.null(sp$matrix)) {
+        comp <- applyCompensation(ff, sp$matrix)
+        if (isTRUE(comp$compensated)) ff <- comp$data
+      }
+      ff
+    })
+
+    output$liveDeadHistogramUI <- renderUI({
+      req(input$liveDeadMarkerSelect)
+      if (input$liveDeadMarkerSelect != "None") {
+        plotOutput(session$ns("liveDeadHistogram"), height = "250px")
+      }
+    })
+
+    # ---- 04 Gating: population to analyse ----------------------------------------
+    # The Interactive Gating tab publishes its gate tree in app_state$gate_tree.
+    output$populationSelectUI <- renderUI({
+      tree <- app_state$gate_tree
+      pops <- if (is.null(tree)) character(0) else tree$nodes$path
+      selected <- isolate(input$analysisPopulation)
+      if (is.null(selected) || !selected %in% pops) selected <- "root"
+      selectInput(session$ns("analysisPopulation"), "Population to analyse:",
+                  choices = c("All events" = "root", setNames(pops, pops)),
+                  selected = selected)
+    })
+
     # Live/Dead histogram plot
     output$liveDeadHistogram <- renderPlot({
-      req(rawFCS(), input$liveDeadMarkerSelect)
+      req(liveDeadPreviewData(), input$liveDeadMarkerSelect)
       
       # Only proceed if a marker is selected
       if (input$liveDeadMarkerSelect == "None") {
@@ -590,30 +672,30 @@ rawDataModuleServer <- function(id, app_state) {
       }
       
       # Extract values for the selected marker
-      if (inherits(rawFCS(), "flowFrame")) {
+      if (inherits(liveDeadPreviewData(), "flowFrame")) {
         ld_marker <- input$liveDeadMarkerSelect
         if (grepl(" - ", ld_marker)) {
           ld_marker <- strsplit(ld_marker, " - ")[[1]][1]
         }
         
-        if (!(ld_marker %in% colnames(exprs(rawFCS())))) {
+        if (!(ld_marker %in% colnames(exprs(liveDeadPreviewData())))) {
           return(ggplot() + 
                    annotate("text", x = 0.5, y = 0.5, 
                             label = paste("Marker", ld_marker, "not found in dataset")) +
                    theme_void())
         }
         
-        ld_values <- exprs(rawFCS())[, ld_marker]
+        ld_values <- exprs(liveDeadPreviewData())[, ld_marker]
       } else {
         # For non-FCS files
-        if (!(input$liveDeadMarkerSelect %in% colnames(rawFCS()))) {
+        if (!(input$liveDeadMarkerSelect %in% colnames(liveDeadPreviewData()))) {
           return(ggplot() + 
                    annotate("text", x = 0.5, y = 0.5, 
                             label = paste("Marker", input$liveDeadMarkerSelect, "not found in dataset")) +
                    theme_void())
         }
         
-        ld_values <- rawFCS()[[input$liveDeadMarkerSelect]]
+        ld_values <- liveDeadPreviewData()[[input$liveDeadMarkerSelect]]
       }
       
       # Create data frame for plotting
@@ -669,7 +751,7 @@ rawDataModuleServer <- function(id, app_state) {
     
     # FSC vs Live/Dead scatter plot to visualize gating
     output$liveDeadScatter <- renderPlot({
-      req(rawFCS(), input$liveDeadMarkerSelect)
+      req(liveDeadPreviewData(), input$liveDeadMarkerSelect)
       
       # Only proceed if a marker is selected
       if (input$liveDeadMarkerSelect == "None") {
@@ -680,14 +762,14 @@ rawDataModuleServer <- function(id, app_state) {
       }
       
       # Extract FSC-A and selected marker values
-      if (inherits(rawFCS(), "flowFrame")) {
+      if (inherits(liveDeadPreviewData(), "flowFrame")) {
         ld_marker <- input$liveDeadMarkerSelect
         if (grepl(" - ", ld_marker)) {
           ld_marker <- strsplit(ld_marker, " - ")[[1]][1]
         }
         
         # Find FSC-A column
-        fcs_columns <- colnames(exprs(rawFCS()))
+        fcs_columns <- colnames(exprs(liveDeadPreviewData()))
         fsc_col <- grep("^FSC-A", fcs_columns, value = TRUE)
         if (length(fsc_col) == 0) {
           # If FSC-A not found, try to find any FSC column
@@ -727,8 +809,8 @@ rawDataModuleServer <- function(id, app_state) {
         # Create scatter plot data with error handling
         plot_data <- tryCatch({
           data.frame(
-          FSC = exprs(rawFCS())[, fsc_col],
-          LiveDead = exprs(rawFCS())[, ld_marker]
+          FSC = exprs(liveDeadPreviewData())[, fsc_col],
+          LiveDead = exprs(liveDeadPreviewData())[, ld_marker]
         )
         }, error = function(e) {
           return(NULL)
@@ -742,7 +824,7 @@ rawDataModuleServer <- function(id, app_state) {
         }
       } else {
         # For non-FCS files
-        if (!(input$liveDeadMarkerSelect %in% colnames(rawFCS()))) {
+        if (!(input$liveDeadMarkerSelect %in% colnames(liveDeadPreviewData()))) {
           return(ggplot() + 
                    annotate("text", x = 0.5, y = 0.5, 
                             label = paste("Marker", input$liveDeadMarkerSelect, "not found in dataset")) +
@@ -750,9 +832,9 @@ rawDataModuleServer <- function(id, app_state) {
         }
         
         # Find a FSC-like column or use the first numeric column
-        numeric_cols <- sapply(rawFCS(), is.numeric)
-        if (any(grepl("FSC|forward", colnames(rawFCS()), ignore.case = TRUE))) {
-          fsc_col <- grep("FSC|forward", colnames(rawFCS()), ignore.case = TRUE, value = TRUE)[1]
+        numeric_cols <- sapply(liveDeadPreviewData(), is.numeric)
+        if (any(grepl("FSC|forward", colnames(liveDeadPreviewData()), ignore.case = TRUE))) {
+          fsc_col <- grep("FSC|forward", colnames(liveDeadPreviewData()), ignore.case = TRUE, value = TRUE)[1]
         } else if (any(numeric_cols)) {
           fsc_col <- names(numeric_cols)[which(numeric_cols)[1]]
         } else {
@@ -764,8 +846,8 @@ rawDataModuleServer <- function(id, app_state) {
         
         # Create scatter plot data
         plot_data <- data.frame(
-          FSC = rawFCS()[[fsc_col]],
-          LiveDead = rawFCS()[[input$liveDeadMarkerSelect]]
+          FSC = liveDeadPreviewData()[[fsc_col]],
+          LiveDead = liveDeadPreviewData()[[input$liveDeadMarkerSelect]]
         )
       }
       
@@ -1044,6 +1126,7 @@ rawDataModuleServer <- function(id, app_state) {
         qc_metrics  = st$metrics,
         qc_status   = st$status,
         livedead    = st$livedead,
+        gating      = st$gating,
         sample_name = st$sample_name %||% "sample"
       )
       tbl$Status <- vapply(tbl$Status, function(s) {
@@ -1389,7 +1472,20 @@ rawDataModuleServer <- function(id, app_state) {
       max_anomalies    <- max(0, min(100, as.numeric(input$maxAnomalies)))
       qc_sample_name   <- input$fcsFile$name
       qc_report_dir    <- qcReportDir
-      
+      # 02 compensation: the Compensation tab's matrix (resolveSpillover()
+      # falls back to the file's own $SPILL in the worker)
+      do_compensation  <- isTRUE(input$applyCompensation)
+      tab_spillover    <- app_state$spillover_matrix
+      # 03 live/dead event filter
+      livedead <- if (!is.null(input$liveDeadMarkerSelect) && input$liveDeadMarkerSelect != "None") {
+        list(channel = input$liveDeadMarkerSelect,
+             threshold = as.numeric(input$liveDeadThresholdSlider %||% NA))
+      } else NULL
+      if (!is.null(livedead) && is.na(livedead$threshold)) livedead <- NULL
+      # 04 gating: population chosen from the Interactive Gating tab's tree
+      gate_tree  <- app_state$gate_tree
+      population <- input$analysisPopulation %||% "root"
+
       showNotification("Analysis running...", id = "run_msg", duration = NULL)
       
       # Runs in a separate R process (plan(multisession) set in global.R).
@@ -1417,9 +1513,12 @@ rawDataModuleServer <- function(id, app_state) {
             cofactor             = cofactor,
             n_events             = n_events_sample,
             perform_qc           = perform_qc,
-            perform_gating       = FALSE,
-            perform_compensation = FALSE,
-            spillover_matrix     = NULL,
+            perform_compensation = do_compensation,
+            spillover_matrix     = tab_spillover,
+            livedead             = livedead,
+            perform_gating       = TRUE,
+            gate_tree            = gate_tree,
+            population           = population,
             scale_data           = TRUE,
             seed                 = 123,
             qc_settings          = if (perform_qc) list(
@@ -1437,12 +1536,24 @@ rawDataModuleServer <- function(id, app_state) {
             sampled_data = preprocessing_results$sampled_data,
             scaled_data  = preprocessing_results$scaled_data,
             metrics      = preprocessing_results$metrics,
+            steps        = preprocessing_results$steps,
+            file_name    = fcs_name,
             markers      = selected_markers,
+            # Step 03 output (QC'd, compensated, live events): what the
+            # Interactive Gating tab gates when it uses this tab's data.
+            pregate_data = if (inherits(preprocessing_results$pregate_data, "flowFrame"))
+                             preprocessing_results$pregate_data else NULL,
             # Kept so every event in the file can later be labelled the same
-            # way (labelAllEventsInFile(), Bonsai Tree tab).
+            # way (labelAllEventsInFile(), Bonsai Tree tab): steps 02-04 are
+            # reapplied to every event.
             source_path  = if (fcs_ext == "fcs") fcs_path else NULL,
             transform    = do_transform,
-            cofactor     = cofactor
+            cofactor     = cofactor,
+            compensation_matrix = preprocessing_results$compensation_matrix,
+            livedead     = livedead,
+            gate_tree    = if (!identical(population, "root")) gate_tree else NULL,
+            population   = population,
+            population_reference = preprocessing_results$population_reference
           )
           
           if ("t-SNE" %in% methods) {
@@ -1538,6 +1649,7 @@ rawDataModuleServer <- function(id, app_state) {
             status      = qc_metrics$status %||% QC_STATUS$PASS,
             error       = NULL,
             livedead    = results$metrics$livedead,
+            gating      = results$metrics$gating,
             sample_name = qc_metrics$sample_name %||% isolate(input$fcsFile$name),
             report_path = qc_metrics$report_path,
             report_note = qc_metrics$report_note
@@ -1545,6 +1657,15 @@ rawDataModuleServer <- function(id, app_state) {
           if (!is.null(qc_metrics$report_note)) {
             showNotification(qc_metrics$report_note, type = "warning", duration = 10)
           }
+        }
+
+        # What steps 02-04 did on this run, in order.
+        step_msgs <- c(results$metrics$compensation$message,
+                       results$metrics$livedead$message,
+                       results$metrics$gating$message)
+        if (length(step_msgs)) {
+          showNotification(HTML(paste(htmltools::htmlEscape(step_msgs), collapse = "<br>")),
+                           type = "message", duration = 12)
         }
 
         processedData(results)
@@ -1601,7 +1722,8 @@ rawDataModuleServer <- function(id, app_state) {
         req(processedData())
         list(
           scaled_data = processedData()$scaled_data,
-          markers     = input$selectedMarkers
+          markers     = input$selectedMarkers,
+          population_reference = processedData()$population_reference
         )
       }),
       app_state = app_state
@@ -2435,7 +2557,8 @@ rawDataModuleServer <- function(id, app_state) {
           div(class = "well", style = "padding: 10px;",
               p(icon("database"), " The analysis used ", format(n_analysed, big.mark = ","), " of ",
                 format(n_file, big.mark = ","), " events in the file. Every event can get the cluster",
-                " of its nearest analysed event (same markers, transform and scaling; QC is not reapplied)."),
+                " of its nearest analysed event (same compensation, live/dead filter, gate, markers,",
+                " transform and scaling; QC is not reapplied)."),
               actionButton(session$ns("labelAllEvents"),
                            paste("Cluster all", format(n_file, big.mark = ","), "events"),
                            icon = icon("layer-group"), class = "btn-primary"),
@@ -2460,18 +2583,26 @@ rawDataModuleServer <- function(id, app_state) {
       ref_scaled   <- data$scaled_data
       ref_clusters <- if (mergeHistory()$active) mergeHistory()$current_clusters else result$cluster_ids
       out_csv      <- tempfile("cytogater_all_events_", fileext = ".csv")
+      # Steps 02-04 exactly as the analysis applied them
+      spill        <- data$compensation_matrix
+      livedead     <- data$livedead
+      gate_tree    <- data$gate_tree
+      population   <- data$population
 
       showNotification("Clustering every event in the file...", id = "label_all_msg", duration = NULL)
-      future_promise({
+      future_promise(seed = TRUE, {
         library(flowCore)
         labelAllEventsInFile(fcs_path, markers, do_transform, cofactor,
-                             ref_scaled, ref_clusters, out_csv)
+                             ref_scaled, ref_clusters, out_csv,
+                             spillover_matrix = spill, livedead = livedead,
+                             gate_tree = gate_tree, population = population)
       }) %...>% (function(out) {
         if (isSessionClosedGuard(session_closed)) return(invisible(NULL))
         removeNotification("label_all_msg")
         out$csv <- out_csv
         allEventLabels(out)
-        showNotification(paste("Clustered", format(out$n_events, big.mark = ","), "events in",
+        showNotification(paste("Clustered", format(out$n_labelled, big.mark = ","), "of",
+                               format(out$n_events, big.mark = ","), "events in",
                                round(out$seconds), "s"), type = "message", duration = 5)
       }) %...!% (function(err) {
         if (isSessionClosedGuard(session_closed)) return(invisible(NULL))
@@ -2488,7 +2619,11 @@ rawDataModuleServer <- function(id, app_state) {
       counts$Percent <- round(100 * counts$Events / sum(counts$Events), 2)
       tagList(
         br(),
-        p(format(out$n_events, big.mark = ","), " events clustered in ", round(out$seconds, 1), " s."),
+        p(format(out$n_labelled, big.mark = ","), " of ", format(out$n_events, big.mark = ","),
+          " events clustered in ", round(out$seconds, 1), " s.",
+          if (isTRUE(out$n_excluded > 0))
+            paste0(" ", format(out$n_excluded, big.mark = ","),
+                   " events were removed by the live/dead filter or the gate and have no cluster.")),
         renderTable(counts, digits = 2),
         downloadButton(session$ns("downloadAllEventLabels"), "Download cluster of every event (CSV)")
       )
@@ -2631,7 +2766,7 @@ rawDataModuleServer <- function(id, app_state) {
     # CLUSTER MERGING
     # ============================================================================
     
-    observeEvent(input$clustering$showMergeModal, {
+    observeEvent(input[["clustering-showMergeModal"]], {
       req(clustering_results$clustering_results())
       
       current_clusters <- if (mergeHistory()$active) mergeHistory()$current_clusters else
@@ -2709,7 +2844,7 @@ rawDataModuleServer <- function(id, app_state) {
       )
     })
     
-    observeEvent(input$clustering$resetMerging, {
+    observeEvent(input[["clustering-resetMerging"]], {
       mergeHistory(list(active = FALSE, operations = list(),
                         current_clusters = NULL, current_mapping = NULL))
       showNotification("Restored original clusters", type = "default", duration = 3)

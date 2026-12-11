@@ -186,6 +186,9 @@ runPhenographClustering <- function(marker_data, k = 30) {
 `%||%` <- function(a, b) if (!is.null(a)) a else b
 
 runClustering <- function(marker_data, method, params = list()) {
+  # Same data and settings give the same clusters on every run (FlowSOM's
+  # SOM and Phenograph's neighbour search start from random draws).
+  set.seed(params$seed %||% 123)
   switch(method,
          "K-means" = runKmeansClustering(marker_data, params$num_clusters %||% 8),
          "DBSCAN"  = runDbscanClustering(marker_data, params$eps %||% 0.5, params$minPts %||% 5),
@@ -206,10 +209,39 @@ runClustering <- function(marker_data, method, params = list()) {
 }
 
 # ---- Cell Type Identification ----
+
+# Marker means and SDs of every live event (before the 04 gate), for
+# identify_cell_populations(reference = ). Without it, a cluster counts as
+# positive or negative only relative to the other clusters, so after a CD3+
+# gate the dimmer half of the CD3+ clusters would count as "CD3 low".
+#' @param transformed events x markers before gating (transformed, not scaled)
+populationReference <- function(transformed) {
+  transformed <- as.matrix(transformed)
+  list(mean = colMeans(transformed, na.rm = TRUE),
+       sd   = apply(transformed, 2, stats::sd, na.rm = TRUE))
+}
+
+# Puts a populationReference() on the scale of a scale()d matrix, so it is in
+# the units of the cluster centres computed from that matrix.
+scaleReference <- function(reference, scaled) {
+  if (is.null(reference)) return(NULL)
+  center <- attr(scaled, "scaled:center")
+  scale_by <- attr(scaled, "scaled:scale")
+  if (is.null(center) || is.null(scale_by)) return(reference)
+  m <- names(center)
+  list(mean = (reference$mean[m] - center) / scale_by,
+       sd   = reference$sd[m] / scale_by)
+}
+
+#' @param reference NULL to score each marker relative to the clusters (mean
+#'   and SD of the cluster centres), or list(mean, sd) named by marker, in the
+#'   units of cluster_centers (populationReference() + scaleReference()), to
+#'   score it relative to that population.
 identify_cell_populations <- function(cluster_centers, marker_names,
                                       high_threshold = 0.5,
                                       low_threshold = -0.4,
-                                      min_confidence = 0.3) {
+                                      min_confidence = 0.3,
+                                      reference = NULL) {
 
   # Create results dataframe
   results <- data.frame(
@@ -393,10 +425,21 @@ identify_cell_populations <- function(cluster_centers, marker_names,
     manual_mapping[[raw]] %||% manual_mapping[[norm]] %||% norm
   })
 
-  # Calculate z-scores for all markers across clusters
-  z_scores <- apply(cluster_centers, 2, function(x) {
-    if (sd(x, na.rm=TRUE) == 0) rep(0, length(x)) else (x - mean(x, na.rm=TRUE)) / sd(x, na.rm=TRUE)
+  # z-scores of each marker: against the reference population when given,
+  # else across the clusters
+  cluster_centers <- as.matrix(cluster_centers)
+  z_scores <- sapply(seq_len(ncol(cluster_centers)), function(j) {
+    x <- cluster_centers[, j]
+    m <- colnames(cluster_centers)[j]
+    if (!is.null(reference) && !is.null(m) && m %in% names(reference$mean) &&
+        is.finite(reference$sd[[m]])) {
+      if (reference$sd[[m]] == 0) return(rep(0, length(x)))
+      return((x - reference$mean[[m]]) / reference$sd[[m]])
+    }
+    s <- sd(x, na.rm = TRUE)
+    if (is.na(s) || s == 0) rep(0, length(x)) else (x - mean(x, na.rm = TRUE)) / s
   })
+  z_scores <- matrix(z_scores, nrow = nrow(cluster_centers))
 
   # Add column names back to z-scores matrix
   colnames(z_scores) <- colnames(cluster_centers)
@@ -411,11 +454,18 @@ identify_cell_populations <- function(cluster_centers, marker_names,
     # Compare with each reference profile
     for (pop_name in names(cell_population_templates)) {
       template <- cell_population_templates[[pop_name]]
+      # A population is defined by its positive markers: if the panel lacks
+      # one, the template cannot be checked (otherwise "Monocytes" would match
+      # any CD3-CD19- cluster in a panel without CD14).
+      if (!all(template$high %in% mapped_markers)) next
       score <- 0
       total_weight <- 0
       match_details <- c()
 
-      # Check for high-expression markers
+      # Check for high-expression markers. Every one must be positive: a
+      # CD3-negative cluster is not a T cell however well its negative markers
+      # fit (the low and medium markers only grade the confidence).
+      all_high <- TRUE
       for (marker in template$high) {
         idx <- which(mapped_markers == marker)
         if (length(idx)) {
@@ -424,9 +474,12 @@ identify_cell_populations <- function(cluster_centers, marker_names,
           if (!is.na(z) && z > high_threshold) {
             score <- score + 1
             match_details <- c(match_details, paste0(marker_names[idx[1]], "(+)"))
+          } else {
+            all_high <- FALSE
           }
         }
       }
+      if (!all_high) next
 
       # Check for medium-expression markers
       for (marker in template$medium) {
@@ -438,6 +491,8 @@ identify_cell_populations <- function(cluster_centers, marker_names,
             score <- score + 0.7
             match_details <- c(match_details, paste0(marker_names[idx[1]], "(~)"))
           }
+        } else {
+          total_weight <- total_weight + 0.7  # not measured: counts against
         }
       }
 
@@ -451,6 +506,11 @@ identify_cell_populations <- function(cluster_centers, marker_names,
             score <- score + 0.5
             match_details <- c(match_details, paste0(marker_names[idx[1]], "(-)"))
           }
+        } else {
+          # Not measured: counts against the template, so e.g. "Effector Memory
+          # CD8+" (CD45RA- CCR7-) does not beat "CD8+ T cells" in a panel
+          # without CD45RA and CCR7.
+          total_weight <- total_weight + 0.5
         }
       }
 

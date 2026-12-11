@@ -151,7 +151,10 @@ estimateBonsaiSeconds <- function(n_cells, full_refinement = TRUE, backbone_cell
     t <- if (full) t else 10 + 0.67 * (t - 10)
     # MPI, 1,000 cells: 496 s on 1 process, 353 s on 4 (1.4x); 8 was no faster.
     # Bonsai's adding of cells in backbone mode runs on one CPU regardless.
-    speedup <- if (cores >= 4) 1.4 else if (cores >= 2) 1.2 else 1
+    # The gain grows with the tree (4 cores, 2026-12-11, 4 markers): ~1.0x at
+    # 250 cells (43 s), 1.15x at 500 (105 s against 121 s on one core).
+    full_gain <- if (cores >= 4) 1.4 else if (cores >= 2) 1.2 else 1
+    speedup <- 1 + (full_gain - 1) * pmin(1, pmax(0, log2(n / 250) / 2))
     10 + (t - 10) / speedup
   }
   if (backbone_cells > 0 && backbone_cells < n_cells) {
@@ -313,8 +316,11 @@ nearestRow <- function(ref, x) {
 # The analysis runs on a sample of at most 500,000 events. This gives every
 # event in the original FCS file (millions are fine) the cluster of its nearest
 # analysed event. It reads the file in chunks, so memory stays at about one
-# chunk, and applies the same marker selection, arcsinh transform and scaling
-# as the analysed sample. QC and gating are not reapplied.
+# chunk, and reapplies the analysis' steps 02-04 to every event: the same
+# compensation, live/dead filter and gate, then the same marker selection,
+# arcsinh transform and scaling. Events the live/dead filter or the gate
+# remove get no cluster (NA). QC (step 01) is not reapplied: flowAI judges
+# time bins of the whole recording, not single events.
 #' @param fcs_path path to the original FCS file
 #' @param markers marker channel names used for clustering
 #' @param transform,cofactor as used in preprocessing (transformData())
@@ -322,11 +328,17 @@ nearestRow <- function(ref, x) {
 #'   its "scaled:center"/"scaled:scale" attributes are reused
 #' @param ref_clusters cluster id for each row of ref_scaled
 #' @param out_csv where to write one row per event: event (1-based), cluster
+#'   (empty for excluded events)
+#' @param spillover_matrix,livedead,gate_tree,population as used by the
+#'   analysis (preprocessFlowData()); NULL = step not applied
 #' @param progress optional function(done, total) called after each chunk
-#' @return list(n_events, counts = table of events per cluster, seconds)
+#' @return list(n_events, n_labelled, n_excluded, counts = table of events per
+#'   cluster, seconds)
 labelAllEventsInFile <- function(fcs_path, markers, transform, cofactor,
                                  ref_scaled, ref_clusters, out_csv,
-                                 chunk_size = 500000, progress = NULL) {
+                                 chunk_size = 500000, progress = NULL,
+                                 spillover_matrix = NULL, livedead = NULL,
+                                 gate_tree = NULL, population = NULL) {
   t0 <- Sys.time()
   ref <- as.matrix(ref_scaled)[, markers, drop = FALSE]
   center <- attr(ref_scaled, "scaled:center")
@@ -336,10 +348,13 @@ labelAllEventsInFile <- function(fcs_path, markers, transform, cofactor,
   }
   center <- center[markers]
   scale_by <- scale_by[markers]
+  gated <- !is.null(population) && !population %in% c("", "root", "/")
+  needs_frame <- !is.null(spillover_matrix) || gated
 
   n_total <- fcsEventCount(fcs_path)
   layout <- fcsDataLayout(fcs_path)
   counts <- integer(0)
+  n_excluded <- 0
   if (file.exists(out_csv)) file.remove(out_csv)
   starts <- seq(1L, n_total, by = chunk_size)
   for (start in starts) {
@@ -347,24 +362,52 @@ labelAllEventsInFile <- function(fcs_path, markers, transform, cofactor,
     ff <- if (!is.null(layout)) {
       readFCSEventBlock(fcs_path, start, end, layout)
     } else {
-      flowCore::read.FCS(fcs_path, which.lines = start:end, transformation = FALSE,
-                         truncate_max_range = FALSE)
+      flowCore::exprs(flowCore::read.FCS(fcs_path, which.lines = start:end, transformation = FALSE))
     }
-    x <- transformData(ff, markers, transform = transform, cofactor = cofactor)
-    x <- sweep(sweep(x, 2, center, "-"), 2, scale_by, "/")
-    nearest <- nearestRow(ref, x)
-    cl <- ref_clusters[nearest]
+    if (needs_frame) ff <- flowCore::flowFrame(ff)
+    keep <- seq_len(end - start + 1L)
+    # 02 compensation
+    if (!is.null(spillover_matrix)) {
+      ff <- flowCore::compensate(ff, flowCore::compensation(spillover_matrix))
+    }
+    # 03 live/dead filter
+    if (!is.null(livedead$channel) && livedead$channel %in% channelNames(ff)) {
+      vals <- if (inherits(ff, "flowFrame")) flowCore::exprs(ff)[, livedead$channel] else ff[, livedead$channel]
+      idx <- which(!is.na(vals) & vals <= livedead$threshold)
+      keep <- keep[idx]
+      ff <- ff[idx, , drop = FALSE]
+    }
+    # 04 gate
+    if (gated && length(keep) > 0) {
+      g <- tryCatch(applyGateTree(ff, gate_tree, population), error = function(e) {
+        if (grepl("contains no events", conditionMessage(e))) NULL else stop(e)
+      })
+      if (is.null(g)) {
+        keep <- integer(0)
+      } else {
+        keep <- keep[g$indices]
+        ff <- g$data
+      }
+    }
+    cl <- rep(NA, end - start + 1L)
+    if (length(keep) > 0) {
+      x <- transformData(ff, markers, transform = transform, cofactor = cofactor)
+      x <- sweep(sweep(x, 2, center, "-"), 2, scale_by, "/")
+      cl[keep] <- ref_clusters[nearestRow(ref, x)]
+      rm(x)
+    }
+    n_excluded <- n_excluded + sum(is.na(cl))
     data.table::fwrite(data.frame(event = start:end, cluster = cl), out_csv,
                        append = start > 1L, col.names = start == 1L)
     chunk_counts <- table(cl)
     counts[names(chunk_counts)] <- ifelse(is.na(counts[names(chunk_counts)]), 0L,
                                           counts[names(chunk_counts)]) + as.integer(chunk_counts)
-    rm(ff, x, nearest, cl)
+    rm(ff, cl)
     if (!is.null(progress)) progress(end, n_total)
   }
   counts <- counts[order(as.integer(names(counts)))]
-  list(n_events = n_total, counts = counts,
-       seconds = as.numeric(difftime(Sys.time(), t0, units = "secs")))
+  list(n_events = n_total, n_labelled = n_total - n_excluded, n_excluded = n_excluded,
+       counts = counts, seconds = as.numeric(difftime(Sys.time(), t0, units = "secs")))
 }
 
 # ---- Plot the Bonsai tree ----

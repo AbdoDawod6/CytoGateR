@@ -220,12 +220,14 @@ createEllipseGate <- function(coords, x_channel, y_channel, alias) {
     colnames(data_matrix) <- c(x_channel, y_channel)
     cov_matrix <- cov(data_matrix)
     
-    # Set distance (adjust as needed)
-    distance <- 4  # Mahalanobis distance
-    
-    # Create ellipse gate
-    gate <- ellipsoidGate(.gate = list(mu = center, sigma = cov_matrix, distance = distance),
-                          filterId = alias)
+    # Points clicked around an ellipse's edge have a covariance of half its
+    # squared radii, so a Mahalanobis distance of sqrt(2) puts the edge
+    # through the clicked points.
+    distance <- sqrt(2)
+
+    # flowCore::ellipsoidGate(.gate = covariance matrix, mean = centre)
+    gate <- flowCore::ellipsoidGate(.gate = cov_matrix, mean = center,
+                                    distance = distance, filterId = alias)
     
     return(gate)
     

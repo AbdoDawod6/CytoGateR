@@ -66,33 +66,62 @@ applyGaussNorm <- function(sampled_list, markers, reference_id,
     .detect_landmarks(ref[, ch], max_lms = max_lms, density_thr = peak_density_thr))
   names(base_lms) <- markers
 
-  # 3. Run gaussNorm. §6.4: let any error propagate (surfaces in the UI).
-  #    VERIFY arg names / return element once against installed flowStats (see spec §5).
-  norm <- flowStats::gaussNorm(
-    flowset           = fs,
-    channel.names     = markers,
-    max.lms           = max_lms,
-    base.lms          = base_lms,
-    peak.density.thr  = peak_density_thr,
-    peak.distance.thr = peak_distance_thr
-  )
-  fs_norm <- norm$flowset
-
-  # 4. Extract normalised matrices, preserving names/order.
+  # 3. Run gaussNorm one channel at a time (it aligns each channel on its own).
+  #    A channel gets at most as many landmarks as the reference shows: asking
+  #    for more peaks than a channel has (e.g. one population of negatives)
+  #    makes flowStats fail in compute.confidence() with "need at least 2
+  #    points to select a bandwidth". If flowStats still cannot match them, the
+  #    channel is retried with one landmark fewer. §6.4: a channel that cannot
+  #    be aligned even with one landmark stops the run with its name.
   normalized <- lapply(sample_ids, function(sid) {
-    m <- flowCore::exprs(fs_norm[[sid]])
+    m <- flowCore::exprs(frames[[sid]])
     colnames(m) <- markers
     m
   })
   names(normalized) <- sample_ids
+  lms_used <- setNames(integer(length(markers)), markers)
+  confidence <- list()
+  for (ch in markers) {
+    fs_ch <- fs[, ch]
+    k <- max(1L, min(as.integer(max_lms), length(base_lms[[ch]])))
+    repeat {
+      base_k <- base_lms[[ch]]
+      if (length(base_k) > k) {           # keep the k tallest reference peaks
+        d <- stats::density(ref[is.finite(ref[, ch]), ch])
+        h <- stats::approx(d$x, d$y, xout = base_k)$y
+        base_k <- sort(base_k[order(h, decreasing = TRUE)][seq_len(k)])
+      }
+      norm <- tryCatch(
+        flowStats::gaussNorm(
+          flowset           = fs_ch,
+          channel.names     = ch,
+          max.lms           = k,
+          base.lms          = stats::setNames(list(base_k), ch),
+          peak.density.thr  = peak_density_thr,
+          peak.distance.thr = peak_distance_thr
+        ),
+        error = function(e) e)
+      if (!inherits(norm, "error")) break
+      if (k == 1L) {
+        stop("Normalisation failed on channel '", ch, "': ", conditionMessage(norm),
+             ". Deselect this marker or turn normalisation off.", call. = FALSE)
+      }
+      k <- k - 1L
+    }
+    lms_used[[ch]] <- k
+    base_lms[[ch]] <- base_k
+    confidence[[ch]] <- norm$confidence
+    for (sid in sample_ids) normalized[[sid]][, ch] <- flowCore::exprs(norm$flowset[[sid]])[, ch]
+  }
 
   params <- list(
     method            = "gaussNorm (flowStats)",
     reference         = reference_id,
     channels          = markers,
     max_landmarks     = max_lms,
+    landmarks_used    = lms_used,          # per channel; fewer than max where the reference has fewer peaks
     base_landmarks    = base_lms,          # target peak positions per channel (R3)
-    sample_confidence = norm$confidence,   # gaussNorm per-sample confidence
+    sample_confidence = confidence,        # gaussNorm confidence, per channel
     flowStats_version = as.character(utils::packageVersion("flowStats")),
     timestamp         = format(Sys.time(), "%Y-%m-%d %H:%M:%S")
   )

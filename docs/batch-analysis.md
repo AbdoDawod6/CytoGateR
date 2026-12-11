@@ -60,10 +60,11 @@ Batch analysis allows you to process multiple flow cytometry samples simultaneou
 
 <img width="599" height="565" alt="image" src="https://github.com/user-attachments/assets/96e3a29e-3e76-4ee5-87e9-ad564c8e4cc2" />
 
-### Quality Control Gating
+### Analysis order
 
-**Debris Removal:**
-**Debris and dead cell gating can be enabled by selecting the checkbox** next to the option.
+Each sample goes through the same steps as single-file analysis, in this order: **01 Quality Control** (flowAI) → **02 Compensation** (the Compensation tab's matrix, else each file's `$SPILLOVER`) → **03 Preprocessing** (arcsinh transformation) → **04 Population to analyse** (the Interactive Gating tab's gate tree, replayed on every sample) → **05 Dimensionality reduction and clustering** on the scaled events.
+
+There is no separate live/dead control in batch. To remove dead cells, draw a live-cell gate in Interactive Gating and pick it (or a gate below it) in box 04. If gaussNorm normalisation is on, it runs on each sample's analysed population after gating, so landmarks are found on the population being clustered.
 
 <img width="589" height="345" alt="image" src="https://github.com/user-attachments/assets/3dd963d6-4573-4178-a0db-39b317a095f2" />
 

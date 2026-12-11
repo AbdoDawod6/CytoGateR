@@ -101,6 +101,7 @@ server <- function(input, output, session) {
   compensation_results <- compensationModuleServer("compensation", app_state)
   gating_results <- gatingModuleServer("gating", app_state, raw_data_results)
   batch_results <- batchAnalysisModuleServer("batch_analysis", app_state)
+  processed_data_results <- processedDataModuleServer("processed_data", app_state)
   settings_results <- settingsModuleServer("settings", app_state)
   
   # Efficient observer to ensure plots render properly after settings changes

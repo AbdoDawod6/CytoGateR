@@ -239,11 +239,16 @@ processedDataModuleServer <- function(id, app_state) {
       return(data)
     })
     
-    # Detect CD4/CD8 columns as markers for analysis
+    # Marker columns: every numeric column except the coordinates and labels
+    # CytoGateR adds to its exports (processed_data_*.csv from Data Upload &
+    # QC: markers, tsne/umap/pca/mds coordinates, Cluster, Population).
     markers_cleaned <- reactive({
       req(cleaned_data())
-      # Look for columns starting with 4 or 8 (likely CD4 or CD8 markers)
-      grep("^[48]", colnames(cleaned_data()), value = TRUE)
+      df <- cleaned_data()
+      numeric_cols <- names(df)[vapply(df, is.numeric, logical(1))]
+      not_markers <- grepl("^(tsne|umap|pca|mds|dim)[0-9]+$|^(cluster|sample|event|id|time)$",
+                           numeric_cols, ignore.case = TRUE)
+      numeric_cols[!not_markers]
     })
     
     # Display data preview
@@ -339,7 +344,7 @@ processedDataModuleServer <- function(id, app_state) {
       
       # Runs in a separate R process (plan(multisession) set in global.R).
       # The main Shiny session stays alive and responsive during computation.
-      future_promise({
+      future_promise(seed = TRUE, {
         
         tryCatch({
           # Explicit library() calls: multisession workers do not reliably
@@ -353,18 +358,21 @@ processedDataModuleServer <- function(id, app_state) {
           df_long <- pivot_longer(df, cols = all_of(selected_markers),
                                   names_to = "Marker", values_to = "Value")
           
-          # Extract marker data for dimensionality reduction
-          df_sel <- df[, selected_markers, drop = FALSE] %>%
-            mutate(across(everything(), as.numeric)) %>%
-            na.omit()
-          
+          # Extract marker data for dimensionality reduction (rows with a
+          # missing marker value are dropped; `keep` keeps the labels aligned)
+          df <- as.data.frame(df, check.names = FALSE)
+          df_sel <- as.data.frame(lapply(df[, selected_markers, drop = FALSE], as.numeric),
+                                  check.names = FALSE)
+          keep <- stats::complete.cases(df_sel)
+          df_sel <- df_sel[keep, , drop = FALSE]
+
           if (nrow(df_sel) < 3) {
             stop("Not enough data for dimensionality reduction.")
           }
-          
+
           # Get treatment and sample info
-          treatment <- df[as.numeric(rownames(df_sel)), selected_treatment]
-          sample_ids <- if ("Sample" %in% colnames(df)) df[as.numeric(rownames(df_sel)), "Sample"] else paste("Sample", seq_len(nrow(df_sel)))
+          treatment <- as.character(df[[selected_treatment]][keep])
+          sample_ids <- if ("Sample" %in% colnames(df)) df[["Sample"]][keep] else paste("Sample", seq_len(nrow(df_sel)))
           
           # Run dimensionality reduction
           set.seed(123)
@@ -493,15 +501,21 @@ processedDataModuleServer <- function(id, app_state) {
             y = "Expression"
           )
       } else if (input$analysis_type == "Fold Change") {
-        # Calculate fold change between treatment groups
+        # Fold change of each group's mean against the first group's.
+        # dplyr:: is explicit: MASS (attached after dplyr in global.R) masks select().
         fc_data <- results$summary_data %>%
-          select(!!sym(results$treatment_column), Marker, Mean) %>%
-          pivot_wider(names_from = !!sym(results$treatment_column), values_from = Mean) %>%
-          mutate(FoldChange = .[[3]] / .[[2]]) # Assumes there are only 2 treatment groups
-        
+          dplyr::select(Group = !!sym(results$treatment_column), Marker, Mean)
+        fc_data$Group <- as.character(fc_data$Group)
+        groups <- unique(fc_data$Group)
+        validate(need(length(groups) >= 2,
+                      "Fold change needs at least two groups in the treatment column."))
+        reference <- fc_data[fc_data$Group == groups[1], c("Marker", "Mean")]
+        fc_data <- fc_data[fc_data$Group != groups[1], ]
+        fc_data$FoldChange <- fc_data$Mean / reference$Mean[match(fc_data$Marker, reference$Marker)]
+
         # Plot fold change
-        p <- ggplot(fc_data, aes(x = Marker, y = FoldChange)) +
-          geom_bar(stat = "identity", fill = "steelblue", alpha = 0.7) +
+        p <- ggplot(fc_data, aes(x = Marker, y = FoldChange, fill = Group)) +
+          geom_bar(stat = "identity", position = position_dodge(), alpha = 0.7) +
           geom_hline(yintercept = 1, linetype = "dashed", color = "red") +
           theme_minimal(base_size = settings$font_size) +
           theme(
@@ -550,7 +564,7 @@ processedDataModuleServer <- function(id, app_state) {
       results <- analysis_results()
       
       # Create dimension reduction plot
-      p <- ggplot(results$dimred_data, aes(x = Dim1, y = Dim2, color = !!sym(results$treatment_column),
+      p <- ggplot(results$dimred_data, aes(x = Dim1, y = Dim2, color = Treatment,
                                            text = paste("Sample:", Sample, "<br>Cluster:", Cluster))) +
         geom_point(alpha = 0.7, size = app_state$plot_settings$point_size/2) +
         theme_minimal(base_size = app_state$plot_settings$font_size) +
@@ -560,6 +574,7 @@ processedDataModuleServer <- function(id, app_state) {
         ) +
         labs(
           title = paste(results$dimred_method, "Projection"),
+          color = results$treatment_column,
           x = "Dimension 1",
           y = "Dimension 2"
         )

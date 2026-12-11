@@ -69,49 +69,70 @@ batchAnalysisModuleUI <- function(id) {
           uiOutput(ns("groupingPatternUI"))
         ),
           
-          # Analysis Parameters Section
+          # Every sample goes through the boxes below in order
+          # (preprocessFlowData(), then normalisation, then analysis).
+
+          # 01 Quality Control
           shinydashboard::box(
-            title = "Analysis Parameters", status = "success", solidHeader = TRUE,
+            title = "01 Quality Control", status = "warning", solidHeader = TRUE,
             width = 12, collapsible = TRUE,
-            
-            # Marker Selection
-            uiOutput(ns("batchMarkerSelectUI")),
-            
-            # Basic transformation options
             div(class = "parameter-group",
-              h5(icon("magic"), "Data Transformation"),
-              checkboxInput(ns("batchTransform"), "Apply arcsinh transformation", value = TRUE),
-              numericInput(ns("batchCofactor"), "Transformation cofactor", value = 5, min = 1, max = 10),
-              numericInput(ns("batchEvents"), "Events per sample", value = 5000, min = 100, step = 1000)
+              checkboxInput(ns("batchPerformQC"), "Perform Quality Control", value = TRUE),
+              uiOutput(ns("batchQCParametersUI"))
             )
           ),
-          
-          # Normalisation & Batch Correction Section (Framework §2.3)
+
+          # 02 Compensation
           shinydashboard::box(
-            title = "Normalisation & Batch Correction", status = "danger", solidHeader = TRUE,
-            width = 12, collapsible = TRUE, collapsed = TRUE,
+            title = "02 Compensation", status = "info", solidHeader = TRUE,
+            width = 12, collapsible = TRUE,
+            div(class = "parameter-group",
+              checkboxInput(ns("batchApplyCompensation"), "Apply spillover compensation", value = TRUE),
+              uiOutput(ns("batchCompensationStatusUI"))
+            )
+          ),
+
+          # 03 Preprocessing
+          shinydashboard::box(
+            title = "03 Preprocessing", status = "success", solidHeader = TRUE,
+            width = 12, collapsible = TRUE,
+
+            # Marker Selection
+            uiOutput(ns("batchMarkerSelectUI")),
+
+            div(class = "parameter-group",
+              h5(icon("magic"), "Transformation"),
+              checkboxInput(ns("batchTransform"), "Apply arcsinh transformation", value = TRUE),
+              numericInput(ns("batchCofactor"), "Transformation cofactor", value = 5, min = 1, max = 10)
+            ),
+            # Cross-sample normalisation (Framework §2.3)
             div(class = "parameter-group",
               h5(icon("balance-scale"), "Cross-sample normalisation"),
               checkboxInput(ns("batchNormalize"),
                             "Apply gaussNorm (align samples to a reference)",
                             value = FALSE),
-              uiOutput(ns("batchNormalizationUI"))
+              uiOutput(ns("batchNormalizationUI")),
+              helpText("Runs on each sample's analysed population (after step 04), ",
+                       "so the landmarks being aligned are those of that population.")
             )
           ),
-          # Preprocessing Section
+
+          # 04 Gating
           shinydashboard::box(
-            title = "Preprocessing", status = "warning", solidHeader = TRUE,
-            width = 12, collapsible = TRUE, collapsed = TRUE,
-            
-            checkboxInput(ns("showBatchPreprocessing"), "Enable Preprocessing", value = FALSE),
-            
-            # Replace conditionalPanel with server-side rendering
-            uiOutput(ns("advancedPreprocessingUI"))
+            title = "04 Population to analyse", status = "warning", solidHeader = TRUE,
+            width = 12, collapsible = TRUE,
+            div(class = "parameter-group",
+              uiOutput(ns("batchPopulationSelectUI")),
+              helpText("The gate tree from the Interactive Gating tab is applied to every ",
+                       "sample. Gate live cells there to remove dead cells."),
+              numericInput(ns("batchEvents"), "Events per sample", value = 5000, min = 100, step = 1000),
+              helpText("Sampled from each sample's chosen population.")
+            )
           ),
-          
-          # Dimensionality Reduction Section
+
+          # 05 Analysis: dimensionality reduction
           shinydashboard::box(
-            title = "Dimensionality Reduction", status = "info", solidHeader = TRUE,
+            title = "05 Dimensionality Reduction", status = "info", solidHeader = TRUE,
             width = 12, collapsible = TRUE,
             
             div(class = "parameter-group",
@@ -126,7 +147,7 @@ batchAnalysisModuleUI <- function(id) {
           
           # Clustering Options Section
           shinydashboard::box(
-            title = "Clustering Analysis", status = "success", solidHeader = TRUE,
+            title = "05 Clustering Analysis", status = "success", solidHeader = TRUE,
             width = 12, collapsible = TRUE,
             
             checkboxInput(ns("showBatchClustering"), "Enable Clustering", value = TRUE),
@@ -343,21 +364,30 @@ batchAnalysisModuleServer <- function(id, app_state) {
       }
     })
     
-    # Advanced preprocessing UI
-    output$advancedPreprocessingUI <- renderUI({
-      if (isTRUE(input$showBatchPreprocessing)) {
-        tagList(
-          # QC options
-          div(class = "parameter-group",
-            h5(icon("shield-alt"), "Quality Control"),
-            checkboxInput(session$ns("batchPerformQC"), "Perform Quality Control", value = TRUE),
-            # QC parameters conditionally rendered
-            uiOutput(session$ns("batchQCParametersUI"))
-          ),
-        )
+    # 02 Compensation: what each sample will get
+    output$batchCompensationStatusUI <- renderUI({
+      tab <- app_state$spillover_matrix
+      msg <- if (!isTRUE(input$batchApplyCompensation)) {
+        "Compensation turned off"
+      } else if (!is.null(tab)) {
+        sprintf("Each sample: the Compensation tab's matrix (%d channels) if it matches the sample's channels, else the sample's own $SPILL.", ncol(tab))
+      } else {
+        "Each sample: its own spillover matrix ($SPILL) if the file has one. Build or load a matrix in the Compensation tab to use it instead."
       }
+      helpText(icon("info-circle"), msg)
     })
-    
+
+    # 04 Gating: population from the Interactive Gating tab's gate tree
+    output$batchPopulationSelectUI <- renderUI({
+      tree <- app_state$gate_tree
+      pops <- if (is.null(tree)) character(0) else tree$nodes$path
+      selected <- isolate(input$batchPopulation)
+      if (is.null(selected) || !selected %in% pops) selected <- "root"
+      selectInput(session$ns("batchPopulation"), "Population to analyse:",
+                  choices = c("All events" = "root", setNames(pops, pops)),
+                  selected = selected)
+    })
+
     # QC parameters UI
     output$batchQCParametersUI <- renderUI({
       if (isTRUE(input$batchPerformQC)) {
@@ -395,7 +425,13 @@ batchAnalysisModuleServer <- function(id, app_state) {
             style = "background-color:#e8f5e9;border-left:4px solid #4caf50;",
             icon("check-circle"),
             sprintf(" gaussNorm applied. Reference: %s  ·  Channels: %d  ·  Max landmarks: %s",
-                    np$reference, length(np$channels), np$max_landmarks))
+                    np$reference, length(np$channels), np$max_landmarks),
+            if (any(np$landmarks_used < np$max_landmarks)) {
+              fewer <- np$landmarks_used[np$landmarks_used < np$max_landmarks]
+              tags$div(style = "margin-top:4px;",
+                       "Fewer peaks in the reference, so fewer landmarks used: ",
+                       paste0(names(fewer), " (", fewer, ")", collapse = ", "))
+            })
       }
     })
 
@@ -918,16 +954,21 @@ batchAnalysisModuleServer <- function(id, app_state) {
         transform = input$batchTransform,
         cofactor = input$batchCofactor,
         n_events = input$batchEvents,
-        perform_qc = isTRUE(input$batchPerformQC),
-        perform_gating = FALSE,  # Disabled - using dedicated gating module
+        perform_qc = isTRUE(input$batchPerformQC),                    # 01
+        perform_compensation = isTRUE(input$batchApplyCompensation),  # 02
+        spillover_matrix = app_state$spillover_matrix,
+        perform_gating = TRUE,                                        # 04
+        gate_tree = app_state$gate_tree,
+        population = input$batchPopulation %||% "root",
         scale_data = TRUE,
         seed = 123
       )
-      
-      # Add QC settings if enabled
+
+      # Add QC settings if enabled (sample_name is set per sample below)
       if (isTRUE(input$batchPerformQC)) {
         preprocessing_params$qc_settings <- list(
-          max_anomalies = input$batchMaxAnomalies / 100  # Convert from percentage to proportion
+          max_anomalies = (input$batchMaxAnomalies %||% 10) / 100,  # percentage -> proportion
+          write_report = FALSE
         )
       }
       
@@ -978,7 +1019,7 @@ batchAnalysisModuleServer <- function(id, app_state) {
       # whole loop now runs inside a single future_promise() on a worker
       # process (plan(multisession) set in global.R).
       # ==========================================================================
-      future_promise({
+      future_promise(seed = TRUE, {
         
         tryCatch({
           # Explicit library() calls -- multisession workers do not reliably
@@ -988,6 +1029,9 @@ batchAnalysisModuleServer <- function(id, app_state) {
           library(flowStats)  # §2.3 cross-sample normalisation
           
           reduceAndCluster <- function(sample, preprocess_results, settings, normalization_params) {
+            # Same seed as the Data Upload tab, so each sample's t-SNE/UMAP
+            # and clusters are the same on every run.
+            set.seed(123)
             # Load the file data
             # §2.3: file already loaded upstream (three-phase pipeline).
             
@@ -1003,7 +1047,10 @@ batchAnalysisModuleServer <- function(id, app_state) {
                 perplexity = perplexity_value,
                 max_iter   = settings$tsne_max_iter,
                 verbose    = FALSE,
-                theta      = if (settings$use_barnes_hut) settings$tsne_theta else 0.0
+                theta      = if (settings$use_barnes_hut) settings$tsne_theta else 0.0,
+                # As in the Data Upload tab: transformed data has repeated
+                # rows (values clipped at 0), which Rtsne refuses by default.
+                check_duplicates = FALSE
               )
               dr_result <- do.call(Rtsne::Rtsne, c(list(X = data_matrix), tsne_params))
               reduced_data <- data.frame(dim1 = dr_result$Y[, 1], dim2 = dr_result$Y[, 2])
@@ -1044,7 +1091,9 @@ batchAnalysisModuleServer <- function(id, app_state) {
             # Run clustering if enabled
             cluster_results <- NULL
             if (settings$do_clustering) {
-              marker_data <- plot_data[, settings$selected_markers, drop = FALSE]
+              # Cluster the scaled events, as single-sample analysis does (the
+              # population thresholds are on this z-score scale).
+              marker_data <- as.data.frame(preprocess_results$scaled_data)[, settings$selected_markers, drop = FALSE]
               method <- settings$cluster_method
               params <- list()
               
@@ -1076,9 +1125,10 @@ batchAnalysisModuleServer <- function(id, app_state) {
                 settings$selected_markers,
                 high_threshold = settings$high_threshold,
                 low_threshold  = settings$low_threshold,
-                min_confidence = settings$min_confidence
+                min_confidence = settings$min_confidence,
+                reference      = preprocess_results$population_reference
               )
-              
+
               if (!is.null(populations)) {
                 population_map <- setNames(populations$Population, populations$Cluster)
                 plot_data$Population <- population_map[as.character(plot_data$Cluster)]
@@ -1115,12 +1165,17 @@ batchAnalysisModuleServer <- function(id, app_state) {
           for (i in seq_along(samples)) {
             s  <- samples[[i]]
             fd <- loadFlowData(s$path, s$name)$data
-            pr <- preprocessFlowData(fd, preprocessing_params)
+            params_i <- preprocessing_params
+            if (!is.null(params_i$qc_settings)) params_i$qc_settings$sample_name <- s$name
+            pr <- tryCatch(preprocessFlowData(fd, params_i), error = function(e) {
+              stop(s$name, ": ", conditionMessage(e), call. = FALSE)
+            })
             preprocessed[[s$id]] <- list(
               sample = s,
               pr = list(
                 sampled_data    = pr$sampled_data,
                 sampled_indices = pr$sampled_indices,
+                population_reference = pr$population_reference,
                 metrics         = pr$metrics
               )
             )
@@ -1148,6 +1203,10 @@ batchAnalysisModuleServer <- function(id, app_state) {
             s  <- preprocessed[[sid]]$sample
             pr <- preprocessed[[sid]]$pr
             pr$scaled_data <- scale(pr$sampled_data)   # mirrors preprocessFlowData Step 6
+            # Gate reference for population labels, on the same scale. gaussNorm
+            # moves the gated events but not the reference, so it is not used then.
+            pr$population_reference <- if (is.null(normalization_params))
+              scaleReference(pr$population_reference, pr$scaled_data) else NULL
             out[[sid]] <- reduceAndCluster(s, pr, batch_settings, normalization_params)
             preprocessed[[sid]] <- NULL; gc(verbose = FALSE)
           }

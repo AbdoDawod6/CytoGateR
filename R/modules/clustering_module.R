@@ -254,6 +254,7 @@ clusteringModuleServer <- function(id, input_data, app_state) {
       # Capture everything the worker needs before leaving the reactive context
       marker_data  <- data$scaled_data
       marker_names <- data$markers
+      pop_reference <- data$population_reference  # set when a gate was applied
       method       <- input$clusterMethod
       
       # Prepare clustering parameters based on selected method
@@ -297,7 +298,7 @@ clusteringModuleServer <- function(id, input_data, app_state) {
       
       # Runs in a separate R process. All objects referenced inside must be
       # self-contained -- no reactive reads, no writes to reactiveVal().
-      future_promise({
+      future_promise(seed = TRUE, {
         
         tryCatch({
           # Explicit library() calls: multisession workers do not reliably
@@ -322,10 +323,11 @@ clusteringModuleServer <- function(id, input_data, app_state) {
               marker_names,
               high_threshold = high_threshold,
               low_threshold  = low_threshold,
-              min_confidence = min_confidence
+              min_confidence = min_confidence,
+              reference      = pop_reference
             )
           }
-          
+
           list(cluster_result = cluster_result, pop_result = pop_result, method = method)
           
         }, error = function(e) {

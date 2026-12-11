@@ -10,14 +10,15 @@ const CONFIG = {
 // Cache DOM selectors to reduce queries
 let PLOTLY_ELEMENTS = null;
 
-// Simple debouncer for expensive operations
+// Simple debouncer for expensive operations. The returned function declares
+// one parameter: Shiny.addCustomMessageHandler() rejects handlers that do not
+// take exactly one argument, and that error stops the rest of this file.
 function debounce(func, wait) {
   let timeout;
-  return function() {
+  return function(message) {
     const context = this;
-    const args = arguments;
     clearTimeout(timeout);
-    timeout = setTimeout(() => func.apply(context, args), wait);
+    timeout = setTimeout(() => func.call(context, message), wait);
   };
 }
 
@@ -98,8 +99,10 @@ Shiny.addCustomMessageHandler("updatePlotlyFonts", debounce(function(message) {
 Shiny.addCustomMessageHandler("plotly-replot", debounce(function(message) {
   if (message.id && window.Plotly) {
     const plotElement = document.getElementById(message.id);
-    
-    if (plotElement) {
+
+    // Only a drawn Plotly graph has _fullLayout; relayout on an output that
+    // has not rendered yet (e.g. before the first run) throws.
+    if (plotElement && plotElement._fullLayout) {
       // Batch all font changes into a single relayout call
       const fontSize = message.fontSize || 16;
       Plotly.relayout(plotElement, {
@@ -117,4 +120,4 @@ Shiny.addCustomMessageHandler("plotly-replot", debounce(function(message) {
 }, CONFIG.DEBOUNCE_TIME));
 
 // Minimal handlers for compatibility
-Shiny.addCustomMessageHandler("refreshClusterPlot", function() {}); 
+Shiny.addCustomMessageHandler("refreshClusterPlot", function(message) {}); 

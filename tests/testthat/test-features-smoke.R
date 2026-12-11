@@ -53,14 +53,16 @@ test_that("STRESS: strided read caps events for a large file (§2.4 technique)",
   big <- make_test_fcs(n_events = 600000, n_fluor = 6)
   n   <- as.integer(keyword(read.FCS(big, which.lines = 1), "$TOT")[[1]])
   expect_gt(n, 500000)
-  step <- ceiling(n / 500000)
-  sub  <- read.FCS(big, which.lines = seq(1, n, by = step))
-  expect_lte(nrow(sub), 520000)
   if (exists("readFCSchunked")) {
     res <- readFCSchunked(big, max_events = 500000)
     expect_true(res$subsampled)
     expect_lte(res$n_loaded, 520000)
   } else {
+    # read.FCS(which.lines=) seeks once per event: minutes for 300k lines.
+    # Only used when the block reader is missing.
+    step <- ceiling(n / 500000)
+    sub  <- read.FCS(big, which.lines = seq(1, n, by = step))
+    expect_lte(nrow(sub), 520000)
     message("NOTE: readFCSchunked() not on branch — technique works, helper undeployed.")
   }
 })
