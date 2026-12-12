@@ -71,7 +71,8 @@ const cards = {
      figure:nth-child(4){grid-column:1/2;margin-left:304px} figure:nth-child(5){grid-column:2/3;margin-left:304px}`),
   end: page(`<div style="display:flex;gap:90px;align-items:center">
       <img src="${logo('cytogater_logo.png')}" style="height:200px">
-      <img src="${logo('vido_bioinfo_logo.png')}" style="height:170px"></div>
+      <!-- white artwork: show it on the app's dark navbar colour -->
+      <div style="background:#2c3e50;border-radius:22px;padding:28px 40px"><img src="${logo('vido_bioinfo_logo.png')}" style="height:140px;display:block"></div></div>
     <h1 style="font-size:72px">github.com/Helmy-Lab/CytoGateR</h1>
     <h2>VIDO Bioinformatics</h2>`),
 };
