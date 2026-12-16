@@ -28,10 +28,10 @@ Start with broad populations (e.g., live cells) and progressively refine to spec
 ## Step 1: Setup Data Source
 
 **Choose one:**
-- Use preprocessed data from Raw Data tab: the events after QC, compensation and the live/dead filter, before transformation and sampling
+- Use preprocessed data from the Data Upload & QC tab: the events after QC, compensation and the live/dead filter, before transformation and sampling
 - Load new FCS files directly: compensated with the Compensation tab's matrix, or the file's own `$SPILLOVER`
 
-Gates drawn here are shared with the Data Upload and Batch Analysis tabs. Pick one in their "04 Population to analyse" box to cluster only that population.
+Gates drawn here are shared with the Data Upload & QC and Analysis tabs. Pick one in their "04 Population to analyse" box to cluster only that population.
 
 <img width="600" height="347" alt="image" src="https://github.com/user-attachments/assets/81e703fa-a801-4cdb-96fc-6549d75494ee" />
 

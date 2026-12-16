@@ -66,7 +66,7 @@ run_in_child <- function(fun, args = list(), timeout_s = 1800) {
     setwd(root)
     suppressPackageStartupMessages({
       for (p in c("flowCore", "FlowSOM", "Rphenograph", "dbscan", "Rtsne", "uwot",
-                  "FNN", "yaml", "ape", "igraph", "flowAI", "data.table", "future", "promises")) {
+                  "FNN", "igraph", "flowAI", "data.table", "future", "promises")) {
         library(p, character.only = TRUE)
       }
     })

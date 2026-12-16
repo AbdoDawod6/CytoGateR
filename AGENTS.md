@@ -75,11 +75,18 @@ slower), same transform + the sample's scaling, nearest analysed event's cluster
 **Open decisions for Dr. Helmy:** CC-BY-NC-4.0 dependency; Bonsai now makes 5 methods, but
 `settings_module.R` line 24 still says 4 (that line is on the never-modify list).
 
-**Stale docs:** `BONSAI_IMPLEMENTATION_STATUS.md`, `BONSAI_SPEC_REVIEW_FOR_DR_HELMY.md`,
-`BONSAI_QUICK_REFERENCE.md`, `BONSAI_INDEX.md`, `BONSAI_TEST_EXECUTION_NOTES.md`,
-`README_BONSAI_DELIVERY.md`, `IMPLEMENTATION_SUMMARY.md` describe the old centroid design.
+**Docs:** `docs/bonsai.md` (user guide page, open decisions) and `BONSAI_USER_SETUP_INSTRUCTIONS.md`
+(setup, timings). The nine old centroid-design files (START_HERE.md, BONSAI_SPEC_REVIEW_FOR_DR_HELMY.md,
+IMPLEMENTATION_SUMMARY.md, ...) were deleted on 2026-12-16; they are in git history before that date.
 
 ## Code Organization Notes
+
+### Packages
+- `dependencies.R` is the one list of R packages (CRAN / Bioconductor / GitHub / test).
+  `install_packages.R` installs it, `global.R` stops with the missing names, and
+  `test-dependencies.R` fails if the code and the list disagree. Add new packages there.
+- `manifest.json` (rsconnect, R 4.4.3) is out of date; regenerate with
+  `rsconnect::writeManifest()` before deploying to Posit Connect.
 
 ### R/utils/ (Auto-sourced by global.R)
 - `clustering.R` — runClustering dispatch, utility fns
@@ -108,7 +115,7 @@ slower), same transform + the sample's scaling, nearest analysed event's cluster
 - 50k–1M events per file
 
 ### Output
-- ClusterTree visualization (ape::phylo object, rendered as phylogram)
+- Bonsai tree (plotly, Bonsai-scout layout) and per-event cluster CSV for whole files
 - CSV/XLSX exports of cluster assignments, population calls, statistics
 
 ## Reviewer Comments (from manuscript)
@@ -127,13 +134,13 @@ slower), same transform + the sample's scaling, nearest analysed event's cluster
 0. **Suite** — `tests/testthat/helper-app.R` loads the whole app (global.R) once with
    sequential futures; `test-module-wiring.R` drives every tab's server with testServer and
    `run_promises()` (see docs/testing.md). Keep every test file runnable alone.
-1. **Unit tests** — standalone R, not Shiny (see IMPLEMENTATION_SUMMARY.md)
+1. **Unit tests** — standalone R, not Shiny (test-clustering-methods.R, test-population-labels.R, ...)
 2. **Integration tests** — full Shiny flow with toy FCS data
 3. **Edge cases** — <3 clusters, missing config, session closure, subprocess failure
 
 ## Contact & Approvals
 
-- **Dr. Helmy** — needs to approve §A–D gate decisions (BONSAI_SPEC_REVIEW_FOR_DR_HELMY.md)
+- **Dr. Helmy** — open decisions listed in docs/bonsai.md (licence, Python dependency, method count)
 - **Bonsai Authors** — pinned commit b16ef6f0a164610327022c7d0b92de82b3596aad; no changes to their code
 - **Paper** — https://www.nature.com/articles/s41587-026-03220-2
 
@@ -146,7 +153,7 @@ slower), same transform + the sample's scaling, nearest analysed event's cluster
 ## Next Steps
 
 1. ✅ Code implementation complete
-2. ⏳ Dr. Helmy approves §A–D gates
+2. ⏳ Dr. Helmy decides the open points in docs/bonsai.md
 3. ⏳ Run §7 verification tests (toy data, real FCS)
 4. ⏳ Merge to main, tag release
 5. ⏳ Docker Phase P11 integration (bake venv into image)

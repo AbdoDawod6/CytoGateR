@@ -1,12 +1,12 @@
 ---
 layout: default
-title: Processed Data
+title: Results & Export
 nav_order: 8
 ---
 
 <link rel="stylesheet" href="custom.css">
 
-# Processed Data
+# Results & Export
 {: .no_toc }
 
 ## Table of contents
@@ -19,13 +19,13 @@ nav_order: 8
 
 ## Overview
 
-This tab provides a range of visualizations for the processed data. The sidebar includes adjustable parameters that allow users to customize and generate the desired plot. Upon uploading a file in .fcs, .csv, or .xlsx format, the data can be explored using the selected dimensionality reduction method. By clicking on the dropdown menu, dimensionality reduction methods such as t-SNE, UMAP, PCA or MDS can be chosen. Based on the dimensionality reduction technique chosen, additional parameters can be set. For example, if t-SNE is selected as the dimensionality reduction method, the perplexity parameter and number of clusters can be adjusted accordingly. The plot width and length can also be adjusted by dragging the pointer along the scale.
+The **Results & Export** tab explores data that has already been processed, such as the `processed_data_*.csv` export from the Data Upload & QC tab (marker values, t-SNE/UMAP/PCA/MDS coordinates, Cluster and Population columns) or any table of per-event values with a text column for the treatment group. Analysis types: Marker Comparison, Treatment Comparison, Fold Change (any number of groups) and Summary Statistics. Upon uploading a file in .csv, .tsv or .xlsx format, the data can be explored using the selected dimensionality reduction method. By clicking on the dropdown menu, dimensionality reduction methods such as t-SNE, UMAP, PCA or MDS can be chosen. Based on the dimensionality reduction technique chosen, additional parameters can be set. For example, if t-SNE is selected as the dimensionality reduction method, the perplexity parameter and number of clusters can be adjusted accordingly. The plot width and length can also be adjusted by dragging the pointer along the scale.
 
 ## Side Panel Controls
 
 ### File Upload and Exploration
 
-Upon uploading a file in **.fcs, .csv, or .xlsx format**, the data can be explored using the selected dimensionality reduction method.
+Upon uploading a file in **.csv, .tsv or .xlsx format**, the data can be explored using the selected dimensionality reduction method.
 
 ### Dimensionality Reduction Selection
 
@@ -99,7 +99,7 @@ The Data Preview tab displays your uploaded dataset with the parameters that wer
 ## Analysis Workflow
 
 ### Step 1: Data Upload
-1. Select your processed data file (.fcs, .csv, or .xlsx)
+1. Select your processed data file (.csv, .tsv or .xlsx), for example the export from Data Upload & QC
 2. Verify successful upload in Data Preview
 3. Check data structure and quality
 
@@ -125,7 +125,7 @@ The Data Preview tab displays your uploaded dataset with the parameters that wer
 
 ---
 
-## Processed Data Best Practices
+## Results & Export Best Practices
 
 ### Method Selection Guidelines
 {: .label .label-green }
@@ -165,7 +165,7 @@ The Data Preview tab displays your uploaded dataset with the parameters that wer
 
 **File not recognized:**
 - Verify file format (.fcs, .csv, .xlsx)
-- Check file size limits (250MB maximum)
+- Check file size limits (500MB maximum)
 - Ensure file is not corrupted or truncated
 
 **Missing data columns:**
@@ -216,7 +216,7 @@ The Data Preview tab displays your uploaded dataset with the parameters that wer
 ### Integration with Other Modules
 {: .label .label-green }
 
-- **Raw data import**: Seamlessly work with preprocessed data from Raw Data module
+- **Data Upload & QC export**: Reads its processed_data CSV directly (marker, coordinate, Cluster and Population columns)
 - **Gating integration**: Import gated populations for focused analysis
 - **Batch analysis**: Compare processed results across experimental groups
 - **Export compatibility**: Generate data for external analysis tools

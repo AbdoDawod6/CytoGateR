@@ -22,7 +22,7 @@ nav_order: 2
 CytoGateR runs in your web browser and supports:
 - **Browsers**: Chrome, Firefox, Safari, Edge (latest versions)
 - **File Formats**: .fcs, .csv, .tsv, .xlsx
-- **File Size**: Up to 250MB per upload session
+- **File Size**: Up to 500MB per upload; the analysis uses at most 500,000 events per file
 
 ### Recommended Browser Settings
 
@@ -45,7 +45,7 @@ For optimal performance:
 - Adjust point sizes for your data density
 
 ### Step 3: Upload Your Data
-**Upload your data** in the Raw Data tab:
+**Upload your data** in the Data Upload & QC tab:
 - Drag and drop or browse for your FCS files
 - Verify file contents and marker information
 - Select relevant channels for analysis
@@ -77,18 +77,18 @@ For optimal performance:
 ### Navigation Layout
 
 **Main Navigation Tabs:**
-- **Settings**: Global plot and display preferences
-- **Raw Data**: Initial data upload and preprocessing
-- **Spillover Compensation**: Multi-color panel compensation
+- **Data Upload & QC**: Upload, quality control, preprocessing, and analysis of one sample (dimensionality reduction, clustering, Bonsai tree)
+- **Compensation**: Multi-color panel compensation
 - **Interactive Gating**: Manual population definition
-- **Processed Data**: Advanced visualization and analysis
-- **Batch Analysis**: Multi-sample processing
+- **Analysis**: Several samples at once (batch), with the same steps
+- **Results & Export**: Statistics and plots from exported results
+- **Settings**: Global plot and display preferences
 
 ### Data Flow Between Modules
 
 **Module Integration:**
 - Settings apply globally across all modules
-- Raw Data preprocessing feeds into all analysis modules
+- Every analysis runs in the same order: QC, compensation, live/dead filter and transformation, gate, scaling, then clustering
 - Compensation results can be used in gating and batch analysis
 - Gated populations can be exported for external analysis
 
@@ -204,6 +204,6 @@ For optimal performance:
 
 ## Welcome to CytoGateR!
 
-You're now ready to begin your flow cytometry analysis journey with CytoGateR. Start with the Settings module to configure your preferences, then move on to the Raw Data module to upload your first dataset.
+You're now ready to begin your flow cytometry analysis journey with CytoGateR. Start with the Settings module to configure your preferences, then move on to the Data Upload & QC tab to upload your first dataset.
 
 Remember: **Start simple, validate results, and don't hesitate to experiment** with different approaches to find what works best for your data!

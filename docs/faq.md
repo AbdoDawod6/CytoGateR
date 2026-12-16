@@ -27,7 +27,7 @@ nav_order: 10
 ### What's the maximum file size I can upload?
 {: .label .label-blue }
 
-**A:** The current limit is 250MB per upload session. For larger datasets, consider using the batch analysis features or data sampling.
+**A:** 500MB per upload. The analysis itself uses at most 500,000 events, sampled from the file; after clustering, "Cluster all N events" in the Bonsai Tree tab labels every event of a larger file (tested with 2,000,000 events) without loading it all at once.
 
 ### Can I use CytoGateR for mass cytometry (CyTOF) data?
 {: .label .label-blue }
@@ -74,6 +74,7 @@ nav_order: 10
 - **FlowSOM**: Specifically designed for flow cytometry data with hierarchical structure
 - **DBSCAN**: For populations with irregular shapes or unknown numbers
 - **Phenograph**: For identifying rare populations and subtle differences
+- **Bonsai**: When you want a tree of how individual cells relate as well as clusters; needs a one-time Python setup (see [Bonsai](bonsai.html))
 
 ### Can I analyze spectral flow cytometry data?
 {: .label .label-blue }
@@ -112,7 +113,7 @@ nav_order: 10
 ### Can I combine results from different modules?
 {: .label .label-green }
 
-**A:** Yes, data flows between modules. For example, you can use Raw Data preprocessing, apply Interactive Gating, and then perform Batch Analysis on gated populations.
+**A:** Yes, data flows between modules. For example, you can preprocess a file in Data Upload & QC, draw gates in Interactive Gating, and then cluster a gated population in Data Upload & QC or in the Analysis tab (batch).
 
 ## Data Analysis Questions
 

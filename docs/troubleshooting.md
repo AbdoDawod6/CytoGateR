@@ -72,7 +72,7 @@ nav_order: 9
 
 **Solution**:
 - Use Static mode for datasets >10,000 events
-- Enable data sampling in Raw Data module
+- Lower "Number of events to analyze" in the Data Upload & QC tab
 - Close other browser tabs to free memory
 - Use hexagon plots for better performance with large datasets
 

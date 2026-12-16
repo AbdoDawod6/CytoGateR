@@ -1,7 +1,7 @@
 ---
 layout: default
 title: Marker Heatmaps
-parent: Raw Data Analysis
+parent: Data Upload & QC
 nav_order: 1
 ---
 
@@ -31,7 +31,7 @@ Marker heatmaps visualize the intensity profiles of fluorescence markers across 
 
 ## Accessing Marker Heatmaps
 
-1. **Enable clustering analysis** in the Raw Data tab sidebar
+1. **Enable clustering analysis** in the Data Upload & QC tab sidebar
 2. **Run your clustering analysis** (K-means, DBSCAN, or FlowSOM)
 3. **Navigate to the "Cluster Profiles" tab** in the Cluster Analysis Results section
 4. **View the heatmap** showing "Cluster Intensity Profiles"

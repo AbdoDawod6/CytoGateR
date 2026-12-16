@@ -1,145 +1,119 @@
-**CytoGateR** is an R Shiny application designed for comprehensive flow cytometry data analysis. It provides an intuitive interface for everything from basic compensation to advanced clustering analysis, making flow cytometry accessible to researchers at all levels.
+**CytoGateR** is an R Shiny application for flow cytometry analysis, from quality control and compensation to gating, clustering and export. It runs in a web browser and is meant to make flow cytometry analysis accessible to researchers at all levels.
 
 ## Key Features
 
-### Core Analysis Modules
-- **Interactive Data Visualization**: Multiple plot types optimized for flow cytometry
-- **Spillover Compensation**: Automated and manual compensation matrix generation
-- **Hierarchical Gating**: Interactive population definition with real-time statistics
-- **Batch Processing**: Simultaneous analysis of multiple samples
-- **Advanced Clustering**: K-means, DBSCAN, FlowSOM, and PhenoGraph algorithms
-- **Dimensionality Reduction**: t-SNE and UMAP implementations
+- **One fixed analysis order** in every tab: quality control (flowAI) → compensation (the Compensation tab's matrix, else the file's own `$SPILL`) → live/dead filter and transformation → gate from the Interactive Gating tab → scaling → clustering
+- **Spillover compensation**: upload, edit or use the file's matrix
+- **Interactive gating**: polygon, rectangle, ellipse, interval, threshold and quadrant gates in a hierarchy; any gate can be the population that is clustered
+- **Five clustering methods**: K-means, DBSCAN, FlowSOM, Phenograph and [Bonsai](docs/bonsai.md) (a tree of individual cells, de Groot et al., *Nature Biotechnology* 2026), with automatic population labels, cluster merging and reset
+- **Dimensionality reduction**: t-SNE, UMAP, PCA and MDS
+- **Batch analysis**: several samples with the same settings, optional gaussNorm normalisation, group comparisons
+- **Large files**: uploads up to 500 MB; the analysis uses up to 500,000 events and "Cluster all N events" labels every event of a larger file (tested with 2,000,000)
+- **Results & Export**: statistics, fold change and plots from exported results; CSV/XLSX exports
 
-## Technology Stack
+## Tabs
 
-### Core Flow Cytometry (Bioconductor)
-- **Data Handling**: `flowCore`, `flowWorkspace` for FCS file processing and workspace management
-- **Compensation & QC**: `flowStats`, `flowAI`, `flowDensity` for spillover correction and quality control
-- **Gating & Analysis**: `openCyto`, `flowClust`, `flowMatch` for automated gating and population matching
-- **Visualization**: `ggcyto` for ggplot2-based flow cytometry plotting
-
-### Web Interface (Shiny Ecosystem)
-- **Core Framework**: `shiny` with `shinydashboard` for structured layouts
-- **Enhanced UI**: `shinyjs`, `shinycssloaders`, `shinythemes`, `shinyWidgets` for modern interface components
-- **Interactive Tables**: `DT` for dynamic data tables with sorting and filtering
-
-### Data Visualization & Plotting
-- **Static Plots**: `ggplot2` with extensions (`ggpointdensity`, `gridExtra`, `scattermore`)
-- **Interactive Plots**: `plotly` for dynamic, zoomable visualizations
-- **Layout & Arrangement**: `gridExtra` for multi-panel figures
-
-### Data Processing & Manipulation
-- **Core Data**: `dplyr`, `tidyr`, `data.table` for efficient data transformation
-- **File I/O**: `readr`, `openxlsx`, `tools` for reading various file formats
-- **Statistical Analysis**: `MASS`, `cluster` for statistical modeling and clustering
-
-### Advanced Analytics
-- **Dimensionality Reduction**: `Rtsne` (t-SNE), `uwot` (UMAP) for visualization of high-dimensional data
-- **Clustering Algorithms**: 
-  - `FlowSOM` for self-organizing maps
-  - `Rphenograph` for graph-based clustering
-  - `dbscan` for density-based clustering
-  - `igraph` for network analysis and visualization
-  - `cluster` for traditional clustering methods
-
-## Project Structure
-
-```
-FlowCyto Project/
-├── FlowCytoApp/                    # Main Shiny application
-│   ├── app.R                       # Application entry point
-│   ├── global.R                    # Global configurations and libraries
-│   ├── manifest.json               # Application metadata
-│   ├── FlowCytoApp.Rproj          # RStudio project file
-│   ├── R/
-│   │   ├── modules/                # Modular Shiny components
-│   │   │   ├── raw_data_module.R           # Raw data upload and preprocessing
-│   │   │   ├── compensation_module.R       # Spillover compensation
-│   │   │   ├── gating_module.R             # Interactive population gating
-│   │   │   ├── batch_analysis_module.R     # Multi-sample processing
-│   │   │   ├── processed_data_module.R     # Advanced analysis and visualization
-│   │   │   ├── settings_module.R           # Global configuration settings
-│   │   │   ├── cell_identification_module.R # Cell population identification
-│   │   │   ├── clustering_module.R         # Clustering algorithms
-│   │   │   └── visualization_module.R      # Advanced plotting functions
-│   │   └── utils/                  # Utility functions
-│   │       ├── clustering.R                # K-means, DBSCAN, FlowSOM, PhenoGraph
-│   │       ├── gating_helpers.R            # Gate drawing and validation
-│   │       ├── preprocessing.R             # Data transformation and QC
-│   │       ├── plotting.R                  # Plotting utility functions
-│   │       ├── helpers.R                   # General helper functions
-│   │       ├── gating_plots.R              # Gating-specific visualizations
-│   │       └── advanced_gating_helpers.R   # Advanced gating operations
-│   ├── www/                        # Web assets
-│   │   ├── custom.css              # Custom styling
-│   │   └── custom.js               # JavaScript functions
-└── README.md                       # This file
-```
+| Tab | What it does |
+|---|---|
+| Data Upload & QC | Load an FCS/CSV/TSV file, QC, preprocessing, dimensionality reduction and clustering of one sample, Bonsai tree |
+| Compensation | Upload or edit a spillover matrix |
+| Interactive Gating | Draw gates; they are shared with the analysis tabs |
+| Analysis | Batch analysis of several samples |
+| Results & Export | Statistics and plots from exported results |
+| Settings | Plot size, fonts, colours |
 
 ## Quick Start
 
 ### Prerequisites
-- R (version 4.0 or higher)
+
+- R 4.4 or later (tested with R 4.6.2)
 - RStudio (recommended)
-- Modern web browser (Chrome, Firefox, Safari, Edge)
+- A modern web browser
+- Optional, for Bonsai only: Python 3.11 with Bonsai's requirements (see [`BONSAI_USER_SETUP_INSTRUCTIONS.md`](BONSAI_USER_SETUP_INSTRUCTIONS.md))
 
 ### Installation
 
 1. **Clone the repository**:
+
+   ```bash
+   git clone https://github.com/Helmy-Lab/CytoGateR.git
+   cd CytoGateR
+   ```
+
+2. **Install the R packages** (CRAN, Bioconductor and Rphenograph from GitHub; already installed packages are skipped):
+
+   ```bash
+   Rscript install_packages.R
+   ```
+
+   Add `--tests` to also install what the tests need. The package list is in [`dependencies.R`](dependencies.R). If a package is missing when the app starts, it stops and names it.
+
+3. **Launch the application** from the CytoGateR folder:
+
+   ```r
+   shiny::runApp()
+   ```
+
+## Project Structure
+
+```
+CytoGateR/
+├── app.R                      # UI (tabs) and server
+├── global.R                   # Loads packages, R/utils and R/modules
+├── dependencies.R             # The R packages CytoGateR needs
+├── install_packages.R         # Installs them
+├── R/
+│   ├── modules/               # One Shiny module per tab
+│   │   ├── raw_data_module.R          # Data Upload & QC, Bonsai Tree tab
+│   │   ├── clustering_module.R        # Clustering options, populations, merging
+│   │   ├── compensation_module.R      # Compensation
+│   │   ├── gating_module.R            # Interactive Gating
+│   │   ├── batch_analysis_module.R    # Analysis (batch)
+│   │   ├── processed_data_module.R    # Results & Export
+│   │   └── settings_module.R          # Settings
+│   └── utils/                 # Shared functions
+│       ├── pipeline_utils.R           # The fixed analysis order
+│       ├── preprocessing.R            # QC, compensation, transformation, scaling
+│       ├── clustering.R               # The clustering methods, population labels
+│       ├── bonsai_utils.R             # Bonsai, labelling every event of a file
+│       ├── hd_loading.R               # Reading large FCS files in blocks
+│       └── ...                        # Gating, plotting, QC, normalisation, sessions
+├── python/cytogater_bonsai.py # Runs Bonsai
+├── www/                       # CSS, JavaScript, logos
+├── tests/                     # testthat suite and large-file benchmarks
+├── tools/demo_video/          # Scripted demo video of the app (Node.js)
+└── docs/                      # User guide (GitHub Pages)
+```
+
+## Testing
+
 ```bash
-git clone https://github.com/Helmy-Lab/FlowCytoAppProject.git
-cd FlowCytoAppProject
+Rscript -e "source('renv/activate.R'); testthat::test_dir('tests/testthat')"
 ```
 
-2. **Install required R packages**:
-```r
-# Install Bioconductor packages
-if (!require("BiocManager", quietly = TRUE))
-    install.packages("BiocManager")
+The suite loads the whole app and drives every tab from upload to result. See [`docs/testing.md`](docs/testing.md) for what each file covers, the large-file benchmarks, and the Bonsai end-to-end test.
 
-BiocManager::install(c("flowCore", "flowStats", "openCyto", "flowAI", 
-                       "flowDensity", "flowClust", "flowWorkspace", 
-                       "ggcyto", "flowMatch"))
+## Technology
 
-# Install CRAN packages
-install.packages(c(
-  # Core Shiny packages
-  "shiny", "shinydashboard", "shinyjs", "shinycssloaders",
-  "shinythemes", "shinyWidgets",
-  
-  # Data manipulation and visualization
-  "ggplot2", "plotly", "dplyr", "tidyr", "data.table",
-  "DT", "readr", "openxlsx",
-  
-  # Dimensionality reduction and clustering
-  "Rtsne", "uwot", "cluster", "dbscan", "FlowSOM", 
-  "Rphenograph", "igraph",
-  
-  # Statistical analysis and utilities
-  "MASS", "tools", "gridExtra", "ggpointdensity", "scattermore"
-))
-```
+- **Flow cytometry (Bioconductor)**: flowCore, flowWorkspace, flowStats, flowAI, flowDensity, flowClust, openCyto, ggcyto, flowMatch, FlowSOM
+- **Interface**: shiny, shinydashboard, shinyjs, shinycssloaders, shinythemes, shinyWidgets, DT
+- **Background jobs**: future, promises (long steps run outside the app's session so it stays responsive)
+- **Plots**: ggplot2, plotly, ggpointdensity, scattermore, gridExtra, viridis, RColorBrewer
+- **Data**: data.table, dplyr, tidyr, readr, openxlsx
+- **Analysis**: Rtsne, uwot, dbscan, Rphenograph, igraph, cluster, FNN, MASS
+- **Bonsai** (optional): Python, run as an external program; licensed CC-BY-NC-4.0 and not included
 
-3. **Launch the application**:
-```r
-# Set working directory to FlowCytoApp
-setwd("FlowCytoApp")
-
-# Run the app
-shiny::runApp()
-```
 ## Documentation
 
-Comprehensive documentation is available at [helmy-lab.github.io/CytoGateR/](https://helmy-lab.github.io/CytoGateR/):
+The user guide is at [helmy-lab.github.io/CytoGateR](https://helmy-lab.github.io/CytoGateR/):
 
-### Quick Navigation
-- **[Getting Started](https://helmy-lab.github.io/CytoGateR/getting-started.html)** - Set up CytoGateR and learn the basics
-- **[Settings](https://helmy-lab.github.io/CytoGateR/settings.html)** - Configure global plot preferences
-- **[Spillover Compensation](https://helmy-lab.github.io/CytoGateR/compensation.html)** - Remove fluorophore spillover
-- **[Interactive Gating](https://helmy-lab.github.io/CytoGateR/gating.html)** - Define cell populations
-- **[Raw Data Analysis](https://helmy-lab.github.io/CytoGateR/raw-data.html)** - Process and analyze raw flow cytometry data
-- **[Batch Analysis](https://helmy-lab.github.io/CytoGateR/batch-analysis.html)** - Process multiple samples simultaneously
-- **[Processed Data](https://helmy-lab.github.io/CytoGateR/processed-data.html)** - Advanced visualization and analysis
-- **[Troubleshooting](https://helmy-lab.github.io/CytoGateR/troubleshooting.html)** - Common issues and solutions
-- **[FAQ](https://helmy-lab.github.io/CytoGateR/faq.html)** - Frequently asked questions
-
+- **[Getting Started](https://helmy-lab.github.io/CytoGateR/getting-started.html)**: set up CytoGateR and learn the basics
+- **[Settings](https://helmy-lab.github.io/CytoGateR/settings.html)**: global plot preferences
+- **[Spillover Compensation](https://helmy-lab.github.io/CytoGateR/compensation.html)**: remove fluorophore spillover
+- **[Interactive Gating](https://helmy-lab.github.io/CytoGateR/gating.html)**: define cell populations
+- **[Data Upload & QC](https://helmy-lab.github.io/CytoGateR/raw-data.html)**: load, check and analyse one sample
+- **[Analysis (Batch)](https://helmy-lab.github.io/CytoGateR/batch-analysis.html)**: several samples at once
+- **[Bonsai](https://helmy-lab.github.io/CytoGateR/bonsai.html)**: the cell tree and its clusters
+- **[Results & Export](https://helmy-lab.github.io/CytoGateR/processed-data.html)**: statistics and plots from exported results
+- **[Troubleshooting](https://helmy-lab.github.io/CytoGateR/troubleshooting.html)** and **[FAQ](https://helmy-lab.github.io/CytoGateR/faq.html)**
+- **[Testing](https://helmy-lab.github.io/CytoGateR/testing.html)**: the test suite and benchmarks

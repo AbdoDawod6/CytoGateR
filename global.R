@@ -1,6 +1,18 @@
 # Global file for Flow Cytometry Analysis Tool
 # Loads libraries and common functions
 
+# Stop early, with the list, if a required package is missing
+source("dependencies.R")
+local({
+  missing <- cytogater_missing()
+  if (length(missing)) {
+    stop("CytoGateR needs these R packages, which are not installed: ",
+         paste(missing, collapse = ", "),
+         ". Run install_packages.R (Rscript install_packages.R) to install them.",
+         call. = FALSE)
+  }
+})
+
 # Load required libraries
 library(future)
 library(promises)
@@ -29,8 +41,6 @@ library(dbscan)
 library(FlowSOM)
 library(Rphenograph)
 library(igraph)
-library(ape)   # For Bonsai cluster-relationship tree (R/utils/bonsai_utils.R)
-library(yaml)  # For Bonsai config file (R/utils/bonsai_utils.R)
 # Flow-specific libraries
 library(flowAI)
 library(flowDensity)

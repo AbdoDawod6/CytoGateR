@@ -15,7 +15,7 @@ permalink: /
 {: .fs-6 .fw-300 }
 
 [Get Started](#getting-started){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
-[View on GitHub](https://github.com/Helmy-Lab/FlowCytoAppProject){: .btn .fs-5 .mb-4 .mb-md-0 }
+[View on GitHub](https://github.com/Helmy-Lab/CytoGateR){: .btn .fs-5 .mb-4 .mb-md-0 }
 
 ---
 
@@ -34,14 +34,17 @@ Remove fluorophore spillover
 ### 🎯 [Interactive Gating]({{ '/gating.html' | relative_url }})
 Define cell populations
 
-### 📊 [Raw Data Analysis]({{ '/raw-data.html' | relative_url }})
-Process and analyze raw flow cytometry data
+### 📊 [Data Upload & QC]({{ '/raw-data.html' | relative_url }})
+Upload, check and analyse one sample
 
-### ⚡ [Batch Analysis]({{ '/batch-analysis.html' | relative_url }})
+### ⚡ [Analysis (Batch)]({{ '/batch-analysis.html' | relative_url }})
 Process multiple samples simultaneously
 
-### 📈 [Processed Data]({{ '/processed-data.html' | relative_url }})
-Advanced visualization and analysis
+### 📈 [Results & Export]({{ '/processed-data.html' | relative_url }})
+Statistics and plots from exported results
+
+### 🌳 [Bonsai]({{ '/bonsai.html' | relative_url }})
+Tree of individual cells, and clusters cut from it
 </div>
 
 ## Key Features
@@ -55,8 +58,11 @@ Advanced visualization and analysis
 
 ## Typical Workflow
 
-1. **Upload & Preprocess**: Load raw FCS files and apply quality control
-2. **Compensation**: Remove fluorophore spillover using control files
-3. **Gating**: Define cell populations through hierarchical gating
-4. **Analysis**: Apply dimensionality reduction and clustering algorithms
-5. **Export**: Generate publication-ready results and statistics
+1. **Quality control**: flowAI removes anomalies from the raw events
+2. **Compensation**: the Compensation tab's matrix, or the file's own $SPILL matrix
+3. **Preprocessing**: optional live/dead filter, then transformation
+4. **Population**: optionally, a gate from the Interactive Gating tab
+5. **Analysis**: scaling, dimensionality reduction and clustering (K-means, DBSCAN, FlowSOM, Phenograph or Bonsai)
+6. **Export**: results, statistics and figures
+
+Every tab runs these steps in this order.

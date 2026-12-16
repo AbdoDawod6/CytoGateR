@@ -20,6 +20,15 @@ Run it from RStudio, PowerShell or cmd. Under Git Bash, R's home folder is
 `C:/Users/<you>` rather than `Documents`, so it does not read the
 `.Renviron` that holds the Bonsai settings and the Bonsai end-to-end test skips.
 
+Install what the tests need with `Rscript install_packages.R --tests`.
+`test-dependencies.R` fails if the code uses a package that `dependencies.R` does
+not list, or if `dependencies.R` lists one the code no longer uses.
+
+If Windows Smart App Control is on, it can block R's compiled files (for
+example `Rlapack.dll`, `testthat.dll`): R then stops with "An Application
+Control policy has blocked this file". Neither the app nor the tests can run
+until those files are allowed; run the suite on another machine or in Linux.
+
 `tests/testthat/helper-app.R` loads the app exactly as `app.R` does (`global.R`:
 every package, every file in `R/utils` and `R/modules`), once per R process, so
 every test file sees the same code whether it runs alone or in the suite. It

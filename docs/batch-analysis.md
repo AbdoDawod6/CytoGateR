@@ -1,12 +1,12 @@
 ---
 layout: default
-title: Batch Analysis
+title: Analysis (Batch)
 nav_order: 7
 ---
 
 <link rel="stylesheet" href="custom.css">
 
-# Batch Analysis
+# Analysis (Batch)
 {: .no_toc }
 
 ## Table of contents
@@ -124,6 +124,8 @@ There is no separate live/dead control in batch. To remove dead cells, draw a li
 - **k (nearest neighbors)**: Number of neighbors for graph construction
 - **Best for**: Identifying rare populations and complex population structures
 - **When to use**: When you want to detect subtle population differences
+
+Bonsai is available for one sample at a time, in the Data Upload & QC tab (see [Bonsai](bonsai.html)).
 
 ## Step 5: Population Identification
 

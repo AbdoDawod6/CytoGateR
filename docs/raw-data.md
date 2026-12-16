@@ -1,13 +1,13 @@
 ---
 layout: default
-title: Raw Data Analysis
+title: Data Upload & QC
 nav_order: 6
 has_children: true
 ---
 
 <link rel="stylesheet" href="custom.css">
 
-# Raw Data Analysis
+# Data Upload & QC
 {: .no_toc }
 
 ## Table of contents
@@ -20,7 +20,7 @@ has_children: true
 
 ## Overview
 
-The Raw Data module serves as your starting point for flow cytometry analysis, providing essential preprocessing and initial visualization capabilities.
+The **Data Upload & QC** tab is your starting point for flow cytometry analysis: it loads a file, runs quality control and preprocessing, and analyses one sample (dimensionality reduction and clustering).
 
 ## Analysis order
 
@@ -208,6 +208,20 @@ An optimized visualization mode that displays multiple markers simultaneously in
 - **Training iterations**: **Define the numbers of how many times the SOM training algorithm will update** - by **entering a desired value manually** or by **using the up/down arrows** to increase or decrease the value
 - **Best for**: Flow cytometry-specific hierarchical analysis
 
+### Phenograph
+- **k nearest neighbours** (default 30): how many neighbours each event is linked to when the graph is built. Smaller values split populations more finely
+- **Best for**: Finding rare and closely related populations without setting the number of clusters
+- **Note**: Slow on large samples (about 8 minutes for 500,000 events at 7 markers; see [Testing](testing.html))
+
+### Bonsai
+- Builds a tree with one leaf per cell from a random sample of events ([de Groot et al., *Nature Biotechnology* 2026](https://www.nature.com/articles/s41587-026-03220-2)), cuts it into clusters, and gives every other event the cluster of its nearest sampled cell
+- **Number of clusters** and **Cells used to build the tree** (default 500). The panel shows the estimated run time; large trees take hours
+- **Full refinement**: off by default (stops after Bonsai's SPR stage, about a third faster)
+- Results appear in the **Bonsai Tree** tab, which can also cluster every event of the original file ("Cluster all N events")
+- Needs a one-time Python setup. See [Bonsai](bonsai.html)
+
+All methods give the same result each time they are run on the same data (random seeds are fixed).
+
 ---
 
 ## Workflow Tips
@@ -240,4 +254,5 @@ An optimized visualization mode that displays multiple markers simultaneously in
 - **Start simple**: Begin with K-means if you know expected population numbers
 - **FlowSOM for flow**: Specifically designed for flow cytometry data analysis
 - **DBSCAN for flexibility**: Handles irregular shapes and varying densities
+- **Phenograph or Bonsai for structure**: Phenograph for rare populations; Bonsai when you want the tree of how cells relate
 - **Validate results**: Compare clustering results with known biological populations
