@@ -52,7 +52,8 @@ All heavy computation (clustering, dimensionality reduction, Bonsai tree) uses `
    estimate was tried and rejected: it damaged the tree.
 4. Other events take the cluster of their nearest sampled cell (FNN).
 The result has the usual `cluster_ids`/`centers`/`method` plus `$bonsai` (tree nodes + layout,
-sampled cells). The "Bonsai Tree" tab plots it with `plotBonsaiTreePlotly()`.
+sampled cells). The "Bonsai Tree" tab plots it with `plotBonsaiTreePlotly()`: "Round" (default,
+2026-12-26) is Bonsai-scout's disk (`bonsaiDiskLayout()`, checked equal to its code), "Flat" has true lengths.
 
 The old centroid tree (SEM error bars on 8-30 cluster centres, `ape` fan plot, "Build Cluster
 Tree" button, `cluster_tree()` reactive) was removed: it is not what the paper does.

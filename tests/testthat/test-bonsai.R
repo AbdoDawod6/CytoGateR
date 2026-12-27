@@ -179,6 +179,41 @@ test_that("nearestRow finds the nearest reference event at few and many markers"
   }
 })
 
+test_that("the round view keeps directions and fits the tree in Bonsai-scout's disk", {
+  set.seed(4)
+  n <- 200
+  nodes <- data.frame(node_id = paste0("n", 1:n), x = rnorm(n, 5), y = rnorm(n, -3),
+                      is_leaf = c(0, rep(1, n - 1)), parent_id = c(NA, rep("n1", n - 1)))
+  disk <- bonsaiDiskLayout(nodes)
+  r <- sqrt(disk$x^2 + disk$y^2)
+  dx <- nodes$x - nodes$x[1]
+  dy <- nodes$y - nodes$y[1]
+  d <- sqrt(dx^2 + dy^2)
+  expect_equal(c(disk$x[1], disk$y[1]), c(0, 0))
+  expect_true(all(r < 1))
+  expect_equal(sort(r)[160], 0.8)                  # 80% of the nodes within 0.8
+  expect_equal(order(r), order(d))
+  expect_equal(atan2(disk$y, disk$x)[-1], atan2(dy, dx)[-1])
+  zoom_d <- r[-1] / (1 - r[-1]^2)                  # one zoom for every node
+  expect_equal(zoom_d / d[-1], rep(zoom_d[1] / d[2], n - 1))
+  # A root written as "" and nodes that all share one place do not give NaN.
+  nodes$parent_id[1] <- ""
+  expect_equal(bonsaiDiskLayout(nodes)[c("x", "y")], disk[c("x", "y")])
+  same_place <- nodes
+  same_place$x <- same_place$y <- 1
+  expect_false(anyNA(bonsaiDiskLayout(same_place)[c("x", "y")]))
+
+  skip_if_not_installed("plotly")
+  b <- list(nodes = nodes, sample_cell_ids = nodes$node_id[-1], n_cells = n - 1)
+  plot_of <- function(...) plotly::plotly_build(plotBonsaiTreePlotly(b, rep("Cluster 1", n - 1), ...))$x
+  round <- plot_of()
+  expect_equal(round$layout$shapes[[1]]$type, "circle")
+  expect_equal(as.numeric(round$data[[2]]$x), disk$x[-1])
+  flat <- plot_of(view = "flat")
+  expect_null(flat$layout$shapes)
+  expect_equal(as.numeric(flat$data[[2]]$x), nodes$x[-1])
+})
+
 # ---- End to end (runs Bonsai) ----
 
 test_that("Bonsai clusters known populations and every event gets a cluster", {

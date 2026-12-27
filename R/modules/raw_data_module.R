@@ -2532,6 +2532,12 @@ rawDataModuleServer <- function(id, app_state) {
                     choices = c("Bonsai cluster" = ".cluster", "Identified population" = ".population",
                                 stats::setNames(colnames(result$centers), colnames(result$centers))),
                     selected = ".cluster"),
+        radioButtons(session$ns("bonsaiTreeView"), "Tree view",
+                     choices = c("Round" = "round", "Flat (true lengths)" = "flat"),
+                     selected = if (identical(isolate(input$bonsaiTreeView), "flat")) "flat" else "round",
+                     inline = TRUE),
+        helpText("Round is how Bonsai's own viewer draws trees: branches near the edge look shorter",
+                 "than they are. Use Flat to compare branch lengths."),
         if (!is.na(n_file) && n_file > n_analysed) {
           div(class = "well", style = "padding: 10px;",
               p(icon("database"), " The analysis used ", format(n_analysed, big.mark = ","), " of ",
@@ -2637,7 +2643,8 @@ rawDataModuleServer <- function(id, app_state) {
       }
 
       plotBonsaiTreePlotly(bonsai, values, color_label = label,
-                           point_size = 6, font_size = ps$font_size)
+                           point_size = 6, font_size = ps$font_size,
+                           view = if (identical(input$bonsaiTreeView, "flat")) "flat" else "round")
     })
     
     # ============================================================================

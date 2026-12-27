@@ -27,14 +27,20 @@ on individual events, as in the paper:
 2. Bonsai reconstructs the maximum-likelihood tree with one leaf per cell, from the scaled
    marker values. Each marker's error bar is the data's local resolution, estimated from
    nearest-neighbour differences.
-3. The tree is laid out with Bonsai-scout's equal-daylight layout, as in the paper's figures, and
-   cut into the requested number of clusters with Bonsai's own tree-based clustering (its
-   "footfall" score, see [How well it works](#how-well-it-works)).
+3. The tree is laid out with Bonsai-scout's equal-daylight layout (above 5,000 cells the simpler
+   equal-angle layout) and cut into the requested number of clusters with Bonsai's own
+   tree-based clustering (its "footfall" score, see [How well it works](#how-well-it-works)).
 4. Every other event gets the cluster of its nearest sampled cell.
 
 The **Bonsai Tree** tab shows the tree, one dot per cell, coloured by cluster, identified
-population or any marker. Every other tab (profiles, statistics, populations, merging) works
-with Bonsai clusters as with the other methods.
+population or any marker. **Tree view** switches between two drawings of the same tree:
+
+- **Round** (default): the disk that Bonsai's own viewer, Bonsai-scout, opens with. The root is
+  in the middle and branches near the edge look shorter than they are.
+- **Flat (true lengths)**: branch lengths to scale.
+
+The clusters are the same in both. Every other tab (profiles, statistics, populations, merging)
+works with Bonsai clusters as with the other methods.
 
 ## Setup
 

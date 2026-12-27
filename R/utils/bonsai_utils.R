@@ -414,14 +414,38 @@ labelAllEventsInFile <- function(fcs_path, markers, transform, cofactor,
 }
 
 # ---- Plot the Bonsai tree ----
-# Every sampled cell is a dot at its leaf position in Bonsai-scout's
-# equal-daylight layout; edges are drawn in grey, as in the paper's figures.
+# Map tree node positions onto a disk of radius 1, as Bonsai-scout does when it
+# opens a tree (bonsai_scout_helpers.py, transform_coords_poincare() and
+# get_zoom_given_origin()): the root is in the middle, and the zoom puts 80% of
+# the nodes within 0.8 of the radius. Lengths near the rim are compressed.
+#' @param nodes data frame with x, y and parent_id (NA or "" for the root)
+#' @return nodes with x and y replaced by the disk positions
+bonsaiDiskLayout <- function(nodes, frac_within = 0.8, within_radius = 0.8) {
+  root <- which(is.na(nodes$parent_id) | nodes$parent_id == "")[1]
+  x <- nodes$x - nodes$x[root]
+  y <- nodes$y - nodes$y[root]
+  dist <- sqrt(x^2 + y^2)
+  # A node at distance d is drawn at radius r, where zoom * d = r / (1 - r^2).
+  reach <- sort(dist)[ceiling(frac_within * length(dist))]
+  if (reach == 0) reach <- max(dist)
+  zoom <- if (reach > 0) within_radius / (1 - within_radius^2) / reach else 1
+  # r / dist, written so that it is also exact at the root (dist = 0)
+  shrink <- 2 * zoom / (1 + sqrt(1 + 4 * (zoom * dist)^2))
+  nodes$x <- x * shrink
+  nodes$y <- y * shrink
+  nodes
+}
+
+# Every sampled cell is a dot at its leaf position in the tree layout made by
+# python/cytogater_bonsai.py; edges are drawn in grey, as in the paper's figures.
 #' @param bonsai the $bonsai element of a runBonsaiClustering() result
 #' @param color_values one value per sampled cell (in bonsai$sample_cell_ids order)
 #' @param color_label legend title
+#' @param view "round" (Bonsai-scout's disk) or "flat" (branch lengths to scale)
 plotBonsaiTreePlotly <- function(bonsai, color_values, color_label = "Cluster",
-                                 point_size = 6, font_size = 12) {
-  nodes <- bonsai$nodes
+                                 point_size = 6, font_size = 12, view = c("round", "flat")) {
+  view <- match.arg(view)
+  nodes <- if (view == "round") bonsaiDiskLayout(bonsai$nodes) else bonsai$nodes
   parent_row <- match(nodes$parent_id, nodes$node_id)
   has_parent <- !is.na(parent_row)
   # One trace for all edges: segments separated by NA breaks.
@@ -461,11 +485,19 @@ plotBonsaiTreePlotly <- function(bonsai, color_values, color_label = "Cluster",
                                                showscale = TRUE, colorbar = list(title = color_label)))
   }
 
+  xaxis <- list(visible = FALSE)
   axis <- list(visible = FALSE, scaleanchor = "x", scaleratio = 1)
+  shapes <- NULL
+  if (view == "round") {
+    xaxis$range <- axis$range <- c(-1.03, 1.03)
+    shapes <- list(list(type = "circle", x0 = -1, x1 = 1, y0 = -1, y1 = 1, layer = "below",
+                        line = list(color = "rgb(178,178,178)", width = 1.5)))
+  }
   p %>% plotly::layout(
     title = list(text = paste0("Bonsai tree (", bonsai$n_cells, " cells)"), font = list(size = font_size * 1.2)),
-    xaxis = list(visible = FALSE),
+    xaxis = xaxis,
     yaxis = axis,
+    shapes = shapes,
     legend = list(title = list(text = color_label), font = list(size = font_size)),
     plot_bgcolor = "white", paper_bgcolor = "white"
   )
