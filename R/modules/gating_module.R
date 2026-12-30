@@ -2400,7 +2400,7 @@ gatingModuleServer <- function(id, app_state, raw_data_results) {
             
             tree_html <- paste0(tree_html,
                                 "<li style='margin: 3px 0; margin-left: ", indent, "px;'>",
-                                "<span style='color: #28a745;'>📊 ", display_name, "</span>", 
+                                "<span style='color: #28a745;'>📊 ", htmltools::htmlEscape(display_name), "</span>", 
                                 " <span style='color: #666;'>(", count_val, " events)</span></li>")
           }
         }
@@ -2409,7 +2409,7 @@ gatingModuleServer <- function(id, app_state, raw_data_results) {
         return(HTML(tree_html))
         
       }, error = function(e) {
-        return(HTML("<p style='color: red;'>Error displaying hierarchy: ", e$message, "</p>"))
+        return(p(style = "color: red;", "Error displaying hierarchy: ", conditionMessage(e)))
       })
     })
     
@@ -2708,10 +2708,9 @@ gatingModuleServer <- function(id, app_state, raw_data_results) {
         
         tryCatch({
           # Create temporary directory
-          temp_dir <- tempdir()
-          zip_dir <- file.path(temp_dir, "gated_fcs")
-          if (dir.exists(zip_dir)) unlink(zip_dir, recursive = TRUE)
-          dir.create(zip_dir, recursive = TRUE)
+          zip_dir <- tempfile("gated_fcs_")   # own folder: sessions share tempdir()
+          dir.create(zip_dir)
+          on.exit(unlink(zip_dir, recursive = TRUE), add = TRUE)
           
           # Determine which populations to export
           if (!is.null(values$extracted_population) && !is.null(values$extracted_flowset)) {
@@ -2775,9 +2774,6 @@ gatingModuleServer <- function(id, app_state, raw_data_results) {
             # Create empty file with error message
             writeLines("No FCS files could be exported", file)
           }
-          
-          # Clean up
-          unlink(zip_dir, recursive = TRUE)
           
         }, error = function(e) {
           showNotification(paste("Error exporting FCS files:", e$message), type = "error")

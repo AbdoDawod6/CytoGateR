@@ -142,6 +142,7 @@ The user guide is at [helmy-lab.github.io/CytoGateR](https://helmy-lab.github.io
 - **[Analysis (Batch)](https://helmy-lab.github.io/CytoGateR/batch-analysis.html)**: several samples at once
 - **[Bonsai](https://helmy-lab.github.io/CytoGateR/bonsai.html)**: the cell tree and its clusters
 - **[Results & Export](https://helmy-lab.github.io/CytoGateR/processed-data.html)**: statistics and plots from exported results
+- **[Security](https://helmy-lab.github.io/CytoGateR/security.html)**: what is safe to upload, and the 2026-12-30 review
 - **[Troubleshooting](https://helmy-lab.github.io/CytoGateR/troubleshooting.html)** and **[FAQ](https://helmy-lab.github.io/CytoGateR/faq.html)**
 - **[Testing](https://helmy-lab.github.io/CytoGateR/testing.html)** and **[Performance Benchmark](https://helmy-lab.github.io/CytoGateR/performance-benchmark.html)**
 - **[Running on an AWS VM](https://helmy-lab.github.io/CytoGateR/aws-vm.html)** and **[Release runbook](https://helmy-lab.github.io/CytoGateR/release-runbook.html)**: for whoever runs the server

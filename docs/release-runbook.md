@@ -221,6 +221,8 @@ again. Changes take a minute or two to reach the load balancer.
 
 ## Security: public data only
 
+See also [Security](security.html) for the 2026-12-30 review and the risks that are still open.
+
 - **Anyone on the internet can open and use the app.** It has no login. This was chosen because all data
   in it is public. To limit it again, set `app_cidrs` in `main.tf` (campus is `128.233.0.0/16`).
 - **Uploads are encrypted up to the load balancer (HTTPS)**, then travel as HTTP inside the private

@@ -2309,10 +2309,9 @@ compensationModuleServer <- function(id, app_state) {
         
         tryCatch({
           # Create temporary directory for FCS files
-          temp_dir <- tempdir()
-          fcs_dir <- file.path(temp_dir, "compensated_fcs")
-          if (dir.exists(fcs_dir)) unlink(fcs_dir, recursive = TRUE)
-          dir.create(fcs_dir, recursive = TRUE)
+          fcs_dir <- tempfile("compensated_fcs_")   # own folder: sessions share tempdir()
+          dir.create(fcs_dir)
+          on.exit(unlink(fcs_dir, recursive = TRUE), add = TRUE)
           
           # Get sample names
           sample_names <- sampleNames(values$compensated_flowset)
@@ -2383,9 +2382,6 @@ compensationModuleServer <- function(id, app_state) {
             writeLines("No compensated FCS files could be exported", file)
             showNotification("No compensated FCS files could be exported", type = "error")
           }
-          
-          # Clean up temporary directory
-          unlink(fcs_dir, recursive = TRUE)
           
         }, error = function(e) {
           # Create error file

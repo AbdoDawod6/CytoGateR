@@ -47,6 +47,9 @@ the next:
 | Results & Export | loads the Data Upload tab's processed-data export; every analysis and plot type |
 | Settings | applied plot settings reach the other tabs |
 
+`test-security.R` checks that uploaded files and typed names stay data: they never choose what the server
+reads and never reach the page as HTML (see [Security](security.html)).
+
 Includes `test-fcs-formats.R`. CytoGateR reads files over 500,000 events, and
 every event for "Cluster all N events", with its own fast block reader
 (`readFCSEventBlock()`) instead of flowCore. These tests write each list-mode

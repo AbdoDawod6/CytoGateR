@@ -117,15 +117,16 @@ validateSpilloverMatrix <- function(spillover_matrix, flow_data_channels) {
   ))
 }
 
-# Data loading function
+# Data loading function. fread() gets the path as file=: its first argument also
+# accepts things that are not files.
 loadFlowData <- function(file_path, file_name) {
   ext <- tools::file_ext(file_name)
   
   # Load data based on file extension
   data <- switch(ext,
                  "fcs" = read.FCS(file_path, transformation = FALSE),
-                 "csv" = fread(file_path),
-                 "tsv" = fread(file_path, sep = "\t"),
+                 "csv" = fread(file = file_path),
+                 "tsv" = fread(file = file_path, sep = "\t"),
                  stop("Unsupported file format")
   )
   

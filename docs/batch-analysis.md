@@ -31,6 +31,10 @@ control and treated samples side by side.
      `ctrl` and `stim`) **before** uploading. Groups are set when files are added.
 3. Remove single samples, or **clear** them all.
 
+**Save Sample Config** downloads the sample names and groups as a CSV. To use it again, upload the same
+files first, then choose the CSV under **Load Config**: it sets the group of every uploaded sample with
+the same file name. It does not contain the files or the analysis settings.
+
 <img width="1804" height="421" alt="Sample list with groups" src="https://github.com/user-attachments/assets/1f4b94b6-12b7-44b4-a3a9-41d3d654a0b2" />
 
 ## Step 2: Configure the analysis

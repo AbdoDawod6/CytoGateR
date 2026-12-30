@@ -234,7 +234,8 @@ batchAnalysisModuleUI <- function(id) {
                             accept = c(".csv"),
                             buttonLabel = "Browse",
                             placeholder = "Choose CSV file",
-                            width = "100%")
+                            width = "100%"),
+                  helpText("Sets the groups of samples you have already uploaded, matched by file name.")
                 )
               ),
               
@@ -737,7 +738,10 @@ batchAnalysisModuleServer <- function(id, app_state) {
       )
     })
     
-    # Update sample groups when changed in UI
+    # Update sample groups when changed in UI. Only a menu whose value changed
+    # counts: after a configuration is loaded, the menus still hold the old groups
+    # until they are redrawn, and must not undo it.
+    seen_groups <- list()
     observe({
       samples <- batchSamples()
       if (length(samples) == 0) return()
@@ -746,9 +750,11 @@ batchAnalysisModuleServer <- function(id, app_state) {
       updated <- FALSE
       for (id in names(samples)) {
         group_input_id <- paste0("group_", id)
-        if (!is.null(input[[group_input_id]])) {
-          if (samples[[id]]$group != input[[group_input_id]]) {
-            samples[[id]]$group <- input[[group_input_id]]
+        chosen <- input[[group_input_id]]
+        if (!is.null(chosen) && !identical(chosen, seen_groups[[id]])) {
+          seen_groups[[id]] <<- chosen
+          if (samples[[id]]$group != chosen) {
+            samples[[id]]$group <- chosen
             updated <- TRUE
           }
         }
@@ -876,7 +882,6 @@ batchAnalysisModuleServer <- function(id, app_state) {
         df <- data.frame(
           id = sapply(samples, function(s) s$id),
           name = sapply(samples, function(s) s$name),
-          path = sapply(samples, function(s) s$path),
           group = sapply(samples, function(s) s$group),
           stringsAsFactors = FALSE
         )
@@ -885,7 +890,8 @@ batchAnalysisModuleServer <- function(id, app_state) {
       }
     )
     
-    # Handle loading sample configuration
+    # Loading a configuration sets the groups of samples already uploaded here.
+    # It never supplies file locations: the CSV comes from the user's browser.
     observeEvent(input$uploadSampleConfig, {
       req(input$uploadSampleConfig)
       
@@ -893,25 +899,21 @@ batchAnalysisModuleServer <- function(id, app_state) {
         config <- read.csv(input$uploadSampleConfig$datapath, stringsAsFactors = FALSE)
         
         # Validate the config
-        if (!all(c("id", "name", "path", "group") %in% colnames(config))) {
+        if (!all(c("name", "group") %in% colnames(config)) || nrow(config) == 0) {
           showNotification("Invalid configuration file format", type = "error")
           return()
         }
         
-        # Create sample list from config
-        samples <- list()
-        for (i in 1:nrow(config)) {
-          samples[[config$id[i]]] <- list(
-            id = config$id[i],
-            name = config$name[i],
-            path = config$path[i],
-            group = config$group[i],
-            added = Sys.time()
-          )
+        applied <- applySampleGroups(batchSamples(), config)
+        if (applied$n_matched == 0) {
+          showNotification("No uploaded sample matches this configuration. Upload the sample files first, then load it.",
+                           type = "warning", duration = 8)
+          return()
         }
         
-        batchSamples(samples)
-        showNotification("Sample configuration loaded", type = "message")
+        batchSamples(applied$samples)
+        showNotification(paste("Groups set for", applied$n_matched, "of", nrow(config),
+                               "samples in the configuration"), type = "message")
       }, error = function(e) {
         showNotification(paste("Error loading configuration:", e$message), type = "error")
       })

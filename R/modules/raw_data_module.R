@@ -377,6 +377,7 @@ rawDataModuleServer <- function(id, app_state) {
     session$onSessionEnded(function() {
       session_closed <<- TRUE
       logSessionEnded(id, sessionEndReason(session))
+      unlink(qcReportDir, recursive = TRUE)   # this session's QC reports and exports
 
 
 
@@ -394,8 +395,8 @@ rawDataModuleServer <- function(id, app_state) {
       switch(ext,
              # §2.4 [H2]: strided load caps events held in memory for large files.
              "fcs" = readFCSchunked(input$fcsFile$datapath)$ff,
-             "csv" = fread(input$fcsFile$datapath),
-             "tsv" = fread(input$fcsFile$datapath, sep = "\t")
+             "csv" = fread(file = input$fcsFile$datapath),
+             "tsv" = fread(file = input$fcsFile$datapath, sep = "\t")
       )
     })
 
@@ -408,7 +409,7 @@ rawDataModuleServer <- function(id, app_state) {
       if (ext == "fcs") {
         readFCSmetadata(input$fcsFile$datapath)
       } else {
-        fread(input$fcsFile$datapath,
+        fread(file = input$fcsFile$datapath,
               sep = if (ext == "tsv") "\t" else "auto", nrows = 5)
       }
     })
@@ -1127,17 +1128,7 @@ rawDataModuleServer <- function(id, app_state) {
         gating      = st$gating,
         sample_name = st$sample_name %||% "sample"
       )
-      tbl$Status <- vapply(tbl$Status, function(s) {
-        if (identical(s, EM_DASH)) EM_DASH else qcStatusBadge(s)
-      }, character(1))
-
-      DT::datatable(
-        tbl,
-        rownames  = FALSE,
-        escape    = FALSE,           # required for the status badges / em dashes
-        colnames  = c("Metric", "Events", "% of Loaded", "Status"),
-        options   = list(dom = "t", ordering = FALSE, paging = FALSE)
-      )
+      qcSummaryDatatable(tbl)
     })
 
     # flowAI anomaly report download (2.2).
@@ -1500,8 +1491,8 @@ rawDataModuleServer <- function(id, app_state) {
           # extracted to match what rawFCS() returned previously.
           raw_data <- switch(fcs_ext,
             "fcs" = readFCSchunked(fcs_path)$ff,
-            "csv" = data.table::fread(fcs_path),
-            "tsv" = data.table::fread(fcs_path, sep = "\t"),
+            "csv" = data.table::fread(file = fcs_path),
+            "tsv" = data.table::fread(file = fcs_path, sep = "\t"),
             stop("Unsupported file format: ", fcs_ext)
           )
           
@@ -2295,9 +2286,9 @@ rawDataModuleServer <- function(id, app_state) {
           bins_value        <- if (!is.null(input$heatmapBins)) input$heatmapBins else 30
           opt_data          <- optimizeHeatmapRendering(plot_data)
           
-          png_dir <- file.path(tempdir(), "heatmap_plots")
-          if (dir.exists(png_dir)) unlink(png_dir, recursive = TRUE)
-          dir.create(png_dir, recursive = TRUE)
+          png_dir <- tempfile("heatmap_plots_")   # own folder: sessions share tempdir()
+          dir.create(png_dir)
+          on.exit(unlink(png_dir, recursive = TRUE), add = TRUE)
           
           png_files        <- character()
           individual_plots <- list()
@@ -2367,7 +2358,7 @@ rawDataModuleServer <- function(id, app_state) {
           
           if (length(png_files) > 0) {
             old_wd <- setwd(png_dir)
-            on.exit(setwd(old_wd))
+            on.exit(setwd(old_wd), add = TRUE, after = FALSE)   # leave png_dir before it is deleted
             zip(file, files = basename(png_files), flags = "-r9X")
             
             has_combined    <- any(grepl("COMBINED", basename(png_files)))
@@ -2566,7 +2557,7 @@ rawDataModuleServer <- function(id, app_state) {
       cofactor     <- data$cofactor
       ref_scaled   <- data$scaled_data
       ref_clusters <- if (mergeHistory()$active) mergeHistory()$current_clusters else result$cluster_ids
-      out_csv      <- tempfile("cytogater_all_events_", fileext = ".csv")
+      out_csv      <- tempfile("cytogater_all_events_", tmpdir = qcReportDir, fileext = ".csv")
       # Steps 02-04 exactly as the analysis applied them
       spill        <- data$compensation_matrix
       livedead     <- data$livedead

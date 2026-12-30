@@ -408,6 +408,22 @@ buildQCSummaryTable <- function(qc_metrics = NULL,
 }
 
 
+#' The QC summary as an HTML table. Metric is escaped, since it can hold a gate
+#' name typed by the user; the other columns hold only our own HTML.
+qcSummaryDatatable <- function(tbl) {
+  tbl$Status <- vapply(tbl$Status, function(s) {
+    if (identical(s, EM_DASH)) EM_DASH else qcStatusBadge(s)
+  }, character(1))
+  tbl$Metric <- htmltools::htmlEscape(tbl$Metric)
+  DT::datatable(
+    tbl,
+    rownames = FALSE,
+    escape   = FALSE,
+    colnames = c("Metric", "Events", "% of Loaded", "Status"),
+    options  = list(dom = "t", ordering = FALSE, paging = FALSE)
+  )
+}
+
 #' Colour-code a QC status string for display in the summary table
 qcStatusBadge <- function(status) {
   colour <- switch(status,

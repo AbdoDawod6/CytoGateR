@@ -43,6 +43,20 @@ formatClusterStats <- function(cluster_ids, total_cells = NULL, population_data 
   return(stats_df)
 }
 
+# Set batch sample groups from a saved configuration (columns name, group),
+# matched by file name. Repeated names are matched in order. Every other column
+# is ignored, including the file paths that older configurations contain.
+applySampleGroups <- function(samples, config) {
+  keyed <- function(x) paste(x, stats::ave(seq_along(x), x, FUN = seq_along), sep = "\r")
+  row <- match(keyed(vapply(samples, function(s) as.character(s$name), character(1))),
+               keyed(as.character(config$name)))
+  for (i in which(!is.na(row))) {
+    group <- as.character(config$group[row[i]])
+    samples[[i]]$group <- if (group %in% c("Control", "Treated")) group else "Unknown"
+  }
+  list(samples = samples, n_matched = sum(!is.na(row)))
+}
+
 # Function to generate safe, unique IDs for samples
 generateSampleId <- function(name, prefix = "sample_") {
   # Remove any special characters and spaces

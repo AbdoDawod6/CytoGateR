@@ -143,7 +143,10 @@ IMPLEMENTATION_SUMMARY.md, ...) were deleted on 2026-12-16; they are in git hist
 
 1. **Async execution:** All heavy work must run in `future_promise()` to prevent server disconnection (90s timeout)
 2. **Session closure guard:** Every async handler must check `isSessionClosedGuard(session_closed)` before writing to reactives
-3. **Bonsai runs on a sample of events:** run time is superlinear in cells. `n_cells` is uncapped (limited only by the analysed events) but the UI warns with the estimated run time; built in parts above 1000.
+3. **Uploads are untrusted** (the web app is public, no login): never read a path taken from an uploaded file,
+   always call `fread(file = )`, escape user text put into `HTML()`, use `tempfile()` folders (sessions share
+   `tempdir()`). `test-security.R` checks this; review and open risks in `docs/security.md`
+4. **Bonsai runs on a sample of events:** run time is superlinear in cells. `n_cells` is uncapped (limited only by the analysed events) but the UI warns with the estimated run time; built in parts above 1000.
 
 ## Testing Approach
 
