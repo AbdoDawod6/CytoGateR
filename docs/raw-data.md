@@ -66,16 +66,23 @@ Flow cytometry data often requires transformation to handle the wide dynamic ran
 - **Cofactors**: To edit the transformation cofactors and number of events to analyze, **manually type in the desired number** or **increase/decrease the amount by clicking on the up or down arrow** beside the listed number
 - **Events to analyze**: Set sampling size for performance optimization
 
-**When to adjust cofactors:**
-- **High cofactors (500-1000)**: For dim markers or autofluorescence
-- **Low cofactors (50-150)**: For bright, well-separated populations
+**Which cofactor to use:**
+- **5** (the default): mass cytometry
+- **About 150**: conventional fluorescence. The arrows stop at 10, so type the number
+- A higher cofactor squeezes values near zero together, which hides noise in negative populations. A lower one
+  spreads them out
 
 <img width="591" height="387" alt="image" src="https://github.com/user-attachments/assets/fee1dcbe-2c54-487f-bbc7-184ff88a7380" />
 
-## Quality Control and Gating
+## Quality Control and Live/Dead Filter
 
-**Debris Removal:**
-**Debris and dead cell gating can be enabled by selecting the checkbox** next to the option.
+**Quality control** (box 01) runs flowAI on FCS files. If it would remove more than **Max Anomalies (%)**
+(default 10), the sample is not analysed and a message says why. **Download flowAI anomaly report** gives the full report.
+
+**Live/dead filter** (box 03): choose the viability channel and set the threshold on the histogram. Events
+above it are removed.
+
+**Debris** has no control of its own. Draw a gate on FSC and SSC in Interactive Gating and choose it in box 04.
 
 <img width="593" height="304" alt="image" src="https://github.com/user-attachments/assets/60732000-289f-495e-a736-f86476ed5b5a" />
 
@@ -90,7 +97,7 @@ Select the dimensionality reduction method(s) to apply to the raw data. **To app
 - **Best for**: Revealing local population structure and rare cell types
 - **Perplexity**: This can be adjusted by **typing in the preferred perplexity**
 - **Barnes-Hut approximation**: Can be **added or removed by clicking on the box** - this speeds up t-SNE on large datasets
-- **Barnes-Hut theta**: Can be adjusted between 0-1 by **dragging the pointers on the scale** towards the desired number. This tuning parameter allows for better accuracy-speed trade-off in the Barnes-Hut approximation in t-SNE. **Increased number = better approximation** during t-SNE processing
+- **Barnes-Hut theta**: Can be adjusted between 0-1 by **dragging the pointers on the scale** towards the desired number. This tuning parameter allows for better accuracy-speed trade-off in the Barnes-Hut approximation in t-SNE. **Higher is faster but less exact**; 0 is the exact calculation
 - **Max iterations**: The maximum number of iterations can be adjusted either by **entering a desired value manually** or by **using the up/down arrows** to increase or decrease the value
 
 ### UMAP (Uniform Manifold Approximation and Projection)
@@ -131,10 +138,10 @@ The Interactive Heatmap Controls panel provides a dynamic interface for customiz
 - **Purpose**: Select the type of plot for displaying your data
 - **Available options**:
   - **Scatter Plot**: Individual data points, best for detailed analysis
-  - **Density Plot**: Shows cell density distributions
-  - **Contour Plot**: Population boundaries and structure
-  - **Hexagon Plot**: Binned visualization for large datasets
-- **Recommendation**: Use Scatter Plot for marker analysis, Hexagon for large datasets
+  - **Hexagonal Binning**: Binned visualization for large datasets
+  - **Density Contours**: Lines of equal cell density
+  - **Filled Contours**: The same, filled with colour
+- **Recommendation**: Use Scatter Plot for marker analysis, Hexagonal Binning for large datasets
 
 <img width="431" height="193" alt="image" src="https://github.com/user-attachments/assets/b86f201e-8cdc-47fe-8cd4-0e5b591d4004" />
 
@@ -177,7 +184,6 @@ An optimized visualization mode that displays multiple markers simultaneously in
 - **Quick overview** of all markers in your panel
 - **Population screening** to identify key differentiating markers
 - **Quality control** to spot potential issues across markers
-- **Comparison analysis** between different experimental conditions
 
 <img width="9600" height="3600" alt="00_COMBINED_All_Markers-min" src="https://github.com/user-attachments/assets/d1bf5f4b-feb7-4b55-8158-86817cad67f8" />
 
@@ -237,7 +243,7 @@ All methods give the same result each time they are run on the same data (random
 {: .label .label-blue }
 
 - **Always transform**: Flow cytometry data typically requires transformation for proper visualization
-- **Adjust cofactors**: Lower values for bright markers, higher values for dim markers
+- **Check the cofactor**: 5 for mass cytometry, about 150 for fluorescence
 - **Check distributions**: Verify that transformed data shows proper population separation
 
 ### Dimensionality Reduction Tips

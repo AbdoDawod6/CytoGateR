@@ -44,7 +44,7 @@ Gates drawn here are shared with the Data Upload & QC and Analysis tabs. Pick on
 ## Step 2: Create Gates
 
 1. **Enter population name**
-2. **Select gate type**
+2. **Select gate type**: polygon, rectangle, ellipse, interval, threshold, boundary, quadrant or web
 3. Click **"Start Gating"**
 4. **Draw gate:**
    - **Static mode**: Click points or use brush selection
@@ -74,8 +74,8 @@ Gates drawn here are shared with the Data Upload & QC and Analysis tabs. Pick on
 **How hierarchy works:**
 - **Start with "root"** (all events in your sample)
 - **Select parent population** for sub-gating (e.g., gate lymphocytes from root, then CD4+ cells from lymphocytes)
-- **View hierarchy tree** with real-time counts showing how populations relate to each other
-- **Edit/delete gates** - changes automatically update all downstream populations
+- **View hierarchy tree** with the event count of each population. If it looks out of date, click **Refresh Display**
+- **Edit/delete gates**: counts of the populations below are recalculated
 
 <img width="589" height="159" alt="image" src="https://github.com/user-attachments/assets/641771f8-4b90-4317-9328-6574a10753c8" />
 
@@ -83,16 +83,10 @@ Gates drawn here are shared with the Data Upload & QC and Analysis tabs. Pick on
 
 **Understanding population statistics:**
 - **Event count**: Absolute number of events in this population
-- **% of parent**: What percentage of the immediate parent population this represents
-- **% of total**: What percentage of all original events this represents
-- **Hierarchy depth**: Shows how many gating steps deep you are (root → lymphocytes → CD4+ T cells = 3 levels)
+- **Percentage**: Share of all events in the sample (root), not of the parent population
+- **Level**: Shows how many gating steps deep you are (root → lymphocytes → CD4+ T cells = 3 levels)
 
 ## Step 5: Population Analysis
-
-**Real-time statistics:**
-- Event counts per population (updates as you modify gates)
-- Percentage of parent and total events
-- Hierarchical organization showing parent-child relationships
 
 **Data extraction explained:**
 - **Select specific populations**: Choose which gated populations to export for further analysis
@@ -101,18 +95,19 @@ Gates drawn here are shared with the Data Upload & QC and Analysis tabs. Pick on
 
 <img width="593" height="887" alt="image" src="https://github.com/user-attachments/assets/e4f758af-6b52-4fc7-89fd-18e148dfeb4a" />
 
-## Step 6: Export & Templates
+## Step 6: Export
 
 **Export options:**
 - **Gated FCS files**: Individual populations as new files
-- **Gate definitions**: Coordinates and parameters (CSV)
-- **Population statistics**: Counts and percentages
+- **Gate list** (CSV): the name and event count of each gate. It does not contain gate coordinates, so gates
+  cannot be rebuilt from it or opened in other software
+- **Population statistics** (CSV): counts and percentages of all events
 
 <img width="565" height="285" alt="image" src="https://github.com/user-attachments/assets/b2c7c72a-fa48-4f6a-843c-7d768f7a7ef2" />
 
-**Template management:**
-- Save gating strategies for reuse
-- Load templates for standardized workflows
+**Not available yet:** the "Gating Templates" box (save, load and apply) is not connected. Gates last until
+you close or reload the page. To use the same gates on several samples, keep the page open and use the
+[Analysis tab](batch-analysis.html).
 
 ---
 
@@ -149,4 +144,4 @@ Gates drawn here are shared with the Data Upload & QC and Analysis tabs. Pick on
 - **Use Static mode**: Better performance for large datasets
 - **Sample your data**: Use subset of events for initial gate design
 - **Refresh regularly**: Update population counts after making changes
-- **Save frequently**: Use templates to preserve your gating strategies
+- **Export before leaving**: Download gated FCS files and statistics, because gates are not kept

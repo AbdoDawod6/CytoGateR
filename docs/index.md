@@ -14,7 +14,8 @@ permalink: /
 **A Comprehensive Flow Cytometry Analysis Platform**
 {: .fs-6 .fw-300 }
 
-[Get Started](#getting-started){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[Get Started]({{ '/getting-started.html' | relative_url }}){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
+[Watch the demo]({{ '/media/cytogater_demo_720p.mp4' | relative_url }}){: .btn .fs-5 .mb-4 .mb-md-0 .mr-2 }
 [View on GitHub](https://github.com/Helmy-Lab/CytoGateR){: .btn .fs-5 .mb-4 .mb-md-0 }
 
 ---
@@ -23,7 +24,7 @@ permalink: /
 
 <div class="code-example" markdown="1">
 ### 🚀 [Getting Started]({{ '/getting-started.html' | relative_url }})
-Set up CytoGateR and learn the basics
+System requirements, installation, demo video and a first analysis
 
 ### ⚙️ [Settings]({{ '/settings.html' | relative_url }})
 Configure global plot preferences
@@ -50,11 +51,11 @@ Tree of individual cells, and clusters cut from it
 ## Key Features
 
 - **📊 Comprehensive Analysis Pipeline**: From spillover compensation to advanced clustering
-- **🔧 Interactive Gating**: Intuitive hierarchical gating with real-time statistics
+- **🔧 Interactive Gating**: Intuitive hierarchical gating with event counts and percentages
 - **📈 Advanced Visualization**: Multiple plot types optimized for flow cytometry data
-- **⚡ Batch Processing**: Analyze dozens of samples simultaneously with standardized parameters
-- **🎨 Customizable Plots**: Publication-ready figures with extensive customization options
-- **💾 Template System**: Save and reuse analysis workflows for consistent results
+- **⚡ Batch Processing**: Analyse several samples with the same steps and settings
+- **🎨 Customizable Plots**: Plot size, fonts, point size and eight colour palettes
+- **💾 Exports**: Clusters, statistics, gated and compensated FCS files, and marker heatmaps
 
 ## Typical Workflow
 

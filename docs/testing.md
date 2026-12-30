@@ -127,12 +127,15 @@ Each method with the app's defaults (seconds; peak memory):
 | K-means, 500,000 events | 17 (0.8 GB) | 40 (1.7 GB) |
 | FlowSOM, 500,000 | 7 (0.8 GB) | 21 (1.9 GB) |
 | PCA, 500,000 | 1 (0.7 GB) | 4 (1.4 GB) |
-| MDS (5,000 of 500,000) | 102 (1.5 GB) | 109 (1.7 GB) |
+| MDS (5,000 of 500,000; old method, see below) | 102 (1.5 GB) | 109 (1.7 GB) |
 | Bonsai, 500 cells of 500,000 | 119 (0.6 GB) | 113 (1.0 GB) |
 | UMAP, 500,000 | 499 (1.8 GB) | 490 (2.3 GB) |
 | Phenograph | 491 for 500,000 (4.8 GB) | 395 for 50,000 (0.8 GB); 200,000 did not finish in 30 min |
 | DBSCAN, 500,000 | 28 (0.7 GB; 1,744 groups) | 22 (1.3 GB; 1 group) |
 | t-SNE | 908 for 100,000 (0.7 GB) | 516 for 50,000 (0.8 GB); 100,000 did not finish in 30 min |
+
+MDS was replaced on 2026-12-28 by an equivalent calculation that handles all 500,000 events in seconds
+(times in the [performance benchmark](performance-benchmark.html)).
 
 What this shows:
 

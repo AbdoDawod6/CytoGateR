@@ -162,8 +162,7 @@ run_method <- function(rds, method, n_events) {
                                 check_duplicates = FALSE, verbose = FALSE)$Y[, 1],
     "UMAP"       = uwot::umap(x, n_neighbors = 15)[, 1],
     "PCA"        = prcomp(x, center = TRUE, scale. = TRUE)$x[, 1],
-    # The app caps MDS at 5,000 events (distance matrix is n^2).
-    "MDS"        = { s <- x[sample(n, min(n, 5000)), ]; cmdscale(dist(s), k = 2)[, 1] })
+    "MDS"        = classicalMDS(x)[, 1])
   list(n_in = n, n_out = length(out), n_na = sum(is.na(out)),
        n_groups = if (method %in% c("K-means", "DBSCAN", "FlowSOM", "Phenograph", "Bonsai"))
          length(unique(out)) else NA)
@@ -208,7 +207,7 @@ for (n_channels in if (QUICK) 10 else c(10, 40)) {
           if (!QUICK) expect_equal(n_prepared, 500000)
           n_in <- min(n_m, n_prepared)
           expect_equal(v$n_in, n_in)
-          expect_equal(v$n_out, if (m == "MDS") min(5000, n_in) else n_in)
+          expect_equal(v$n_out, n_in)
           expect_equal(v$n_na, 0)
           # DBSCAN's default eps (0.5) suits few markers; with 37 every event
           # ended up in one group, so only its run is checked (groups are in

@@ -1,3 +1,11 @@
+---
+layout: default
+title: Performance Benchmark
+nav_order: 12
+---
+
+<link rel="stylesheet" href="custom.css">
+
 # Performance Benchmark
 
 Run time of the four dimensionality-reduction methods in CytoGateR, and why they run in background

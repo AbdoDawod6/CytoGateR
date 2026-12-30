@@ -82,7 +82,7 @@ nav_order: 9
 **Cause**: Display refresh needed
 
 **Solution**:
-- Click "Refresh display" to recalculate hierarchy
+- Click "Refresh Display" to recalculate hierarchy
 - Check that gates were properly saved
 - Verify parent population selection is correct
 - Clear browser cache if issues persist
@@ -106,8 +106,7 @@ nav_order: 9
 **Solution**:
 - Ensure you click "Save Gate" after drawing each gate
 - Check that population name is entered before saving
-- Verify you have appropriate browser permissions
-- Try refreshing the page and re-drawing the gate
+- Click "Cancel Gate" and draw the gate again. Do not reload the page: that deletes all gates
 
 ### Sub-gates Appearing Empty
 {: .label .label-red }
@@ -174,7 +173,7 @@ nav_order: 9
 **Cause**: Memory limitations
 
 **Solution**:
-- Use smaller datasets or increase browser memory allocation
+- Plot fewer events, or make plots smaller in Settings
 - Close other browser tabs and applications
 - Restart browser and try again
 - Use a computer with more RAM for large datasets
@@ -187,8 +186,8 @@ nav_order: 9
 **Solution**:
 - Reduce file size through event sampling
 - Process files individually rather than in batches
-- Use a more powerful computer for analysis
-- Clear browser cache and restart
+- Use a computer with more memory (see [System requirements](getting-started.html#system-requirements))
+- Lower `CYTOGATER_WORKERS` if you run CytoGateR yourself: each worker keeps its own copy of the data
 
 ## Analysis Issues
 
@@ -217,13 +216,13 @@ nav_order: 9
 ### Inconsistent Results Between Runs
 {: .label .label-blue }
 
-**Cause**: Stochastic algorithms
+**Cause**: Something in the input or settings changed. Random seeds are fixed, so the same file, settings and
+version give the same result
 
 **Solution**:
-- Set random seeds for reproducible results
-- Run analysis multiple times to check consistency
-- Use deterministic methods when available
-- Save successful parameter combinations
+- Compare the number of events, markers, cofactor and chosen population
+- Check which compensation matrix was used (box 02)
+- Check that the CytoGateR version is the same
 
 ## Data Quality Issues
 
@@ -258,7 +257,7 @@ nav_order: 9
 - Use consistent protocols across experiments
 - Include control samples in each batch
 - Monitor instrument performance over time
-- Apply batch correction methods if necessary
+- Use gaussNorm in the Analysis tab to align samples to a reference
 
 ---
 
@@ -271,6 +270,8 @@ nav_order: 9
 - Features not working as documented
 - Questions about analysis interpretation
 - Requests for new features or improvements
+
+Open an [issue on GitHub](https://github.com/Helmy-Lab/CytoGateR/issues). Do not attach patient data.
 
 ### Information to Include
 {: .label .label-blue }
@@ -296,7 +297,7 @@ When reporting issues, please include:
 
 - **Start simple**: Begin with basic analysis before advanced features
 - **Test with controls**: Use known samples to validate your approach
-- **Save progress**: Export intermediate results and save parameters
+- **Save progress**: Download intermediate results and note your settings
 - **Document workflow**: Keep notes on successful parameter combinations
 - **Regular updates**: Keep browser updated for best performance
 
@@ -312,15 +313,19 @@ When reporting issues, please include:
 3. **Try incognito/private browsing** mode
 4. **Switch to a different browser**
 5. **Check internet connection** stability
+6. **On the public web app**, a 503 error means that the server is turned off, and 502 or 504 that it is starting
+7. **On your own computer**, read the message in the R console. If a package is missing, the app names it:
+   run `Rscript install_packages.R`
 
 ### Data Lost During Analysis
 {: .label .label-red }
 
-1. **Check browser downloads** folder for auto-saved files
-2. **Look for session recovery** options
-3. **Re-upload original files** if necessary
-4. **Use template system** to quickly recreate analysis
-5. **Save work frequently** to prevent future data loss
+CytoGateR saves nothing automatically, so an analysis that was not downloaded cannot be recovered.
+
+1. **Check your downloads** folder for files you exported
+2. **Upload the original files** again and repeat the analysis with the same settings. The result will be
+   the same
+3. **Next time**, download the processed data and the spillover matrix as you go
 
 ### Analysis Produces Unexpected Results
 {: .label .label-yellow }
@@ -336,6 +341,6 @@ When reporting issues, please include:
 
 1. **Reduce dataset size** immediately
 2. **Close unnecessary applications**
-3. **Try analysis during off-peak hours**
-4. **Consider cloud computing** resources
+3. **On the public web app**, try later: all visitors share one machine
+4. **Run it on a larger machine** (see [Running on an AWS VM](aws-vm.html))
 5. **Break analysis into smaller steps**

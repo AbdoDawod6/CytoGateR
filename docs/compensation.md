@@ -27,7 +27,7 @@ Spillover occurs when fluorophores emit light that bleeds into adjacent detectio
 1. Click **"Browse FCS Files"** to upload:
    - **Unstained control** (required): Cells with no fluorescent staining - establishes baseline autofluorescence
    - **Single-stain controls** for each fluorophore (minimum 2 required): Cells stained with only one fluorophore each - measures spillover from that specific fluorophore into other channels
-   - **Experimental samples**: Your actual samples with multiple fluorophores
+   - **Experimental samples** (at least 1): Your actual samples with multiple fluorophores
 
 <img width="1240" height="1162" alt="image" src="https://github.com/user-attachments/assets/d8d15ee7-5e39-484d-a59f-10ef0a927e31" />
 
@@ -61,7 +61,8 @@ A mathematical matrix that defines how much signal from each fluorophore spills 
 
 **Option B: Import existing matrix**
 - Upload .csv or Excel (.xlsx) file with pre-calculated compensation values
-- Matrix must be square with fluorophores as row/column names
+- Matrix must be square with no empty cells. The first row and the first column hold the channel names, written
+  exactly as in the FCS files
 - Useful when you have standardized compensation from instrument software
 
 <img width="2491" height="956" alt="image" src="https://github.com/user-attachments/assets/b6298e6b-651a-4180-a9d9-6bafad77266d" />
@@ -69,10 +70,11 @@ A mathematical matrix that defines how much signal from each fluorophore spills 
 ## Step 4: Review & Edit Matrix
 
 - **Color coding:**
-  - 🟢 Green: Low spillover (0-1%)
-  - 🟡 Yellow: Moderate (1-5%)
-  - 🟠 Orange: High (5-10%)
-  - 🔴 Red: Very high (>10%)
+  - 🟢 Green: up to 1%
+  - 🟡 Pale yellow: 1-5%
+  - 🟡 Yellow: 5-10%
+  - 🔴 Light red: 10-20%
+  - 🔴 Red: above 20% (the diagonal, always about 1, is red too)
 - Enable editing to modify values manually
 - Click **"Reset to Original"** to undo changes
 
@@ -98,7 +100,11 @@ A mathematical matrix that defines how much signal from each fluorophore spills 
 
 - **Compensated FCS files**: Download with "_compensated" suffix
 - **Spillover matrix**: Export as CSV or Excel
-- **Session data**: Save complete workflow for later use
+
+The matrix is also used by the Data Upload & QC, Interactive Gating and Analysis tabs until you close the
+page. Download it to use it again: upload it in Step 3, Option B.
+
+**Not available yet:** the "Save Session" and "Load Session" controls are not connected.
 
 <img width="1222" height="865" alt="image" src="https://github.com/user-attachments/assets/2f639b97-cee0-4d19-95b4-d6e010694416" />
 

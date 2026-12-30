@@ -58,6 +58,10 @@ sampled cells). The "Bonsai Tree" tab plots it with `plotBonsaiTreePlotly()`: "R
 The old centroid tree (SEM error bars on 8-30 cluster centres, `ape` fan plot, "Build Cluster
 Tree" button, `cluster_tree()` reactive) was removed: it is not what the paper does.
 
+**Demo video:** `docs/media/cytogater_demo_720p.mp4` (in git, 7 MB), linked from README, `docs/index.md` and
+`docs/getting-started.md`. Made by `tools/demo_video/run_demo.ps1`; its `out/` folder is ignored. Recorded
+2026-12-11, before the round tree view, and it mentions template and session saving that does not work.
+
 **Setup:** see `BONSAI_USER_SETUP_INSTRUCTIONS.md`. On this machine Bonsai runs in WSL
 (Ubuntu-24.04, `/opt/bonsai`, `/opt/bonsai-env`) because Windows Smart App Control blocks the
 Windows Python build (since ~2026-11-20). `CYTOGATER_BONSAI_WSL_DISTRO` switches
@@ -112,18 +116,23 @@ IMPLEMENTATION_SUMMARY.md, ...) were deleted on 2026-12-16; they are in git hist
 1. **Batch module duplication** — `batch_analysis_module.R` duplicates UI/logic from clustering_module, marked for deletion in §4 restructure
 2. **License clarity** — CytoGateR's own license not yet pinned (CC-BY, CC-BY-SA, MIT, etc.)
 3. **renv.lock** — currently only tracks `renv` itself, not live dependencies
-4. **Docker packaging** — done 2026-12-23: `Dockerfile` (r2u base; `test` target runs the suite), `deploy/docker/run.sh`. Images are in ECR (`cytogater`, semver tags, first 0.1.0): `deploy/docker/push_ecr.sh VERSION`, then `deploy/aws/cytogater.sh update VERSION`. Steps: `docs/release-runbook.md`. An ALB (`cytogater`, <https://cytogater.servicehosting.ca>, open to the internet, public data only) forwards to port 3838. Bonsai venv is in the image, its code is mounted at `/opt/bonsai`; Bonsai needs `/opt/data` writable
+4. **Controls with no server code** (found 2026-12-30): "Gating Templates" box (gating_module.R) and
+   Save/Load Session (compensation_module.R). The docs say they are not available. The gates CSV export
+   has no coordinates, lists every parent as root and gives the currently selected channels for every gate
+5. **Docker packaging** — done 2026-12-23: `Dockerfile` (r2u base; `test` target runs the suite), `deploy/docker/run.sh`. Images are in ECR (`cytogater`, semver tags, first 0.1.0): `deploy/docker/push_ecr.sh VERSION`, then `deploy/aws/cytogater.sh update VERSION`. Steps: `docs/release-runbook.md`. An ALB (`cytogater`, <https://cytogater.servicehosting.ca>, open to the internet, public data only) forwards to port 3838. Bonsai venv is in the image, its code is mounted at `/opt/bonsai`; Bonsai needs `/opt/data` writable
 
 ## Data Formats
 
 ### Input
 - FCS 3.0 files (parsed by flowCore)
-- Supports 5–50k markers per event (practical range: 5–40 for typical cytometry)
-- 50k–1M events per file
+- 5-40 markers for typical cytometry (40 channels tested)
+- Up to 500 MB per file (10M events tested); at most 500k events are analysed
 
 ### Output
 - Bonsai tree (plotly, Bonsai-scout layout) and per-event cluster CSV for whole files
-- CSV/XLSX exports of cluster assignments, population calls, statistics
+- CSV exports of cluster assignments, population calls, statistics; XLSX for the spillover matrix only
+- Docs must match the real controls: they were checked against the code on 2026-12-30. The app has no
+  p-values, PDF/SVG export, saved settings or templates
 
 ## Reviewer Comments (from manuscript)
 
@@ -161,6 +170,5 @@ IMPLEMENTATION_SUMMARY.md, ...) were deleted on 2026-12-16; they are in git hist
 
 1. ✅ Code implementation complete
 2. ⏳ Dr. Helmy decides the open points in docs/bonsai.md
-3. ⏳ Run §7 verification tests (toy data, real FCS)
-4. ⏳ Merge to main, tag release
-5. ✅ Docker image built and tested locally (2026-12-23); ✅ running on the UofS AWS account (`deploy/aws/terraform`, helper `deploy/aws/cytogater.sh`; Session Manager access works off campus, SSH only from campus)
+3. ⏳ Merge to main ("Final update" pull request from AbdoDawod6/CytoGateR `AbdoD`), tag release
+4. ✅ Docker image built and tested locally (2026-12-23); ✅ running on the UofS AWS account (`deploy/aws/terraform`, helper `deploy/aws/cytogater.sh`; Session Manager access works off campus, SSH only from campus)

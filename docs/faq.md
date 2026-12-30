@@ -6,7 +6,7 @@ nav_order: 10
 
 <link rel="stylesheet" href="custom.css">
 
-# Frequently Asked Questions
+# FAQ
 {: .no_toc }
 
 ## Table of contents
@@ -17,255 +17,140 @@ nav_order: 10
 
 ---
 
-## General Questions
+## General
 
-### What file formats does CytoGateR support?
-{: .label .label-blue }
+### Do I need to install anything?
 
-**A:** CytoGateR supports .fcs (Flow Cytometry Standard), .csv, .tsv, and .xlsx files. FCS files are recommended for best compatibility across all features.
+Not for the public web app: open <https://cytogater.servicehosting.ca> in a browser. To run CytoGateR on
+your own computer you need R and its packages, or Docker. See [Getting Started](getting-started.html).
 
-### What's the maximum file size I can upload?
-{: .label .label-blue }
+### Can I use it offline?
 
-**A:** 500MB per upload. The analysis itself uses at most 500,000 events, sampled from the file; after clustering, "Cluster all N events" in the Bonsai Tree tab labels every event of a larger file (tested with 2,000,000 events) without loading it all at once.
+Yes, if it is installed on your own computer. Internet is only needed to install it.
 
-### Can I use CytoGateR for mass cytometry (CyTOF) data?
-{: .label .label-blue }
+### Is my data private?
 
-**A:** Yes, CytoGateR works with mass cytometry data stored in FCS format. You may need to adjust transformation parameters for optimal visualization.
+On your own computer, your files stay there. The public web app has **no login and is open to
+everyone**, so upload only data that is already public. Uploaded files are deleted from the server when
+you close the page.
 
-### Is CytoGateR free to use?
-{: .label .label-green }
+### Which file formats are supported?
 
-**A:** Yes, CytoGateR is freely available for academic and research use. Check with the Helmy Lab for any licensing requirements for commercial applications.
+`.fcs`, `.csv` and `.tsv`. The Results & Export tab reads `.csv`, `.tsv` and `.xlsx`.
 
-### Do I need to install any software?
-{: .label .label-green }
+### How large can a file be?
 
-**A:** No, CytoGateR runs entirely in your web browser. No downloads or installations are required.
+500 MB per file. The analysis uses at most 500,000 events, sampled evenly. After clustering, "Cluster all N
+events" in the Bonsai Tree tab labels every event of an FCS file, whichever clustering method was
+used. Files of 10,000,000 events have been tested.
 
-### Can I use CytoGateR offline?
-{: .label .label-yellow }
+### Is it free?
 
-**A:** No, CytoGateR requires an internet connection to function. All processing occurs on web servers.
+The app is free to use for academic work. It does not have a software licence yet, so ask the Helmy
+Lab before commercial use or redistribution. Bonsai is a separate program with a non-commercial licence
+(CC-BY-NC-4.0).
 
-## Technical Questions
+### How do I cite it?
 
-### How does the automatic population identification work?
-{: .label .label-blue }
+Name CytoGateR, the version and the Helmy Lab, and link to the
+[GitHub repository](https://github.com/Helmy-Lab/CytoGateR). Ask the lab whether a paper is available.
+If you used Bonsai, also cite
+[de Groot et al., *Nature Biotechnology* 2026](https://www.nature.com/articles/s41587-026-03220-2).
 
-**A:** The system analyzes mean marker expression for each cluster and compares values to user-defined thresholds. Populations are named based on positive/negative marker combinations with confidence scores. However, we are currently working on a way to allow users to specify their own populations to allow for a wider coverage of markers.
+## Data
 
-### Can I export my gating strategy for use in other software?
-{: .label .label-blue }
+### Can I use mass cytometry (CyTOF) data?
 
-**A:** Yes, you can export gate definitions as CSV files and population statistics for analysis in other platforms like FlowJo or FCS Express.
+Yes, as FCS files. The default cofactor of 5 suits it. Turn compensation off unless you need it.
 
-### How do I choose between t-SNE and UMAP for dimensionality reduction?
-{: .label .label-blue }
+### Can I use spectral flow cytometry data?
 
-**A:** Use t-SNE for discovering local structure and rare populations. Use UMAP when you need to preserve both local and global relationships, or for faster processing of large datasets.
+Yes, if it was unmixed first in the instrument's software.
 
-### What clustering algorithm should I use?
-{: .label .label-yellow }
+### How many markers can I use?
 
-**A:** 
-- **K-means**: When you know the approximate number of expected populations
-- **FlowSOM**: Specifically designed for flow cytometry data with hierarchical structure
-- **DBSCAN**: For populations with irregular shapes or unknown numbers
-- **Phenograph**: For identifying rare populations and subtle differences
-- **Bonsai**: When you want a tree of how individual cells relate as well as clusters; needs a one-time Python setup (see [Bonsai](bonsai.html))
+There is no fixed limit. Files with 40 channels have been tested. t-SNE and Phenograph become much
+slower with many markers.
 
-### Can I analyze spectral flow cytometry data?
-{: .label .label-blue }
+### How many events should I analyse?
 
-**A:** Yes, CytoGateR can handle spectral flow cytometry data. Ensure your data is properly unmixed and exported in FCS format from your acquisition software.
+The default is 5,000, for a quick look. Use 50,000 or more when you look for rare populations: at 5,000
+events, a 0.1% population is only about 5 cells.
 
-### How many markers can I analyze simultaneously?
-{: .label .label-green }
+## Analysis
 
-**A:** There's no strict limit on marker numbers. However, performance may decrease with very large panels (>40 markers). Consider focusing on relevant markers for your analysis.
+### t-SNE or UMAP?
 
-## Workflow Questions
+UMAP is faster on large samples. t-SNE often shows small groups more clearly. In both, distances between
+separate groups are not meaningful.
 
-### Do I need to compensate my data before gating?
-{: .label .label-red }
+### Which clustering method should I use?
 
-**A:** Yes, compensation should always be performed before gating when using multi-color panels. This removes fluorophore spillover that could affect population identification.
+- **K-means**: you know roughly how many populations to expect
+- **FlowSOM**: made for cytometry, fast on large samples
+- **DBSCAN**: irregular shapes, and marks outliers. Sensitive to epsilon, especially with many markers
+- **Phenograph**: finds the number of clusters itself, but slow on large samples
+- **Bonsai**: also gives a tree of how the cells relate. Needs a [one-time setup](bonsai.html)
 
-### Can I apply the same gating strategy to multiple samples?
-{: .label .label-blue }
+### Are results the same each time?
 
-**A:** Yes, use the template system in Interactive Gating to save gating strategies and apply them to new samples. For automated processing, use the Batch Analysis module.
+Yes, with the same file, settings and version. Random seeds are fixed.
 
-### How do I know if my compensation is working correctly?
-{: .label .label-blue }
+### How are populations named?
 
-**A:** Check the QC metrics: negative event percentage should be <5%, and you should see improved separation between positive and negative populations in before/after plots.
+Each cluster's mean marker levels are compared with the high and low thresholds, and rules turn the
+pattern into a name with a confidence. These are suggestions. You cannot define your own rules yet, but
+you can rename clusters when merging them.
 
-### Should I gate before or after clustering?
-{: .label .label-yellow }
+### Gate first or cluster first?
 
-**A:** Both approaches are valid:
-- **Gate first**: Better for focused analysis of known populations
-- **Cluster first**: Better for discovery of new or unexpected populations
+Gate first to study one population in detail. Cluster everything first to look for unexpected ones.
 
-### Can I combine results from different modules?
-{: .label .label-green }
+### Can I use the same gates on several samples?
 
-**A:** Yes, data flows between modules. For example, you can preprocess a file in Data Upload & QC, draw gates in Interactive Gating, and then cluster a gated population in Data Upload & QC or in the Analysis tab (batch).
+Yes. Gates drawn in Interactive Gating are applied to every sample in the Analysis tab. They last until you
+close the page: saving gates as a template is not available yet.
 
-## Data Analysis Questions
+### How do I handle batch effects?
 
-### How do I validate my clustering results?
-{: .label .label-yellow }
+Use the same protocol and a control sample in every batch. The Analysis tab can align samples to a
+reference with gaussNorm.
 
-**A:** 
-- Compare with manual gating of the same populations
-- Check that expression patterns make biological sense
-- Use known controls to verify population assignments
-- Try multiple clustering methods for consistency
+### Does it calculate p-values?
 
-### What should I do if populations don't separate well?
-{: .label .label-yellow }
+No. It gives counts, percentages, means and fold changes. Export these and test them in R, GraphPad Prism or
+similar, with one value per biological sample.
 
-**A:**
-- Check compensation quality first
-- Adjust transformation cofactors
-- Try different dimensionality reduction methods
-- Verify your marker panel is appropriate for the populations of interest
+### Can I automate it?
 
-### How many events do I need for reliable analysis?
-{: .label .label-blue }
+Not through the app. It is made for interactive use.
 
-**A:** This depends on your analysis goals:
-- **Basic gating**: 1,000-10,000 events per population
-- **Clustering analysis**: 10,000-100,000 total events
-- **Rare population analysis**: 100,000+ events
-- **Statistical comparisons**: Adequate events in smallest population of interest
+## Export
 
-### Can I analyze time-course experiments?
-{: .label .label-green }
+### What can I download?
 
-**A:** Yes, use Batch Analysis to process multiple time points with consistent parameters. You can then compare population frequencies over time.
+| From | What |
+|---|---|
+| Data Upload & QC | Processed data with clusters (CSV), cluster table (CSV), clusters for every event (CSV), marker heatmaps (ZIP of PNG), marker names (CSV), flowAI report (HTML) |
+| Compensation | Compensated FCS files (ZIP), spillover matrix (CSV, XLSX) |
+| Interactive Gating | Gated FCS files (ZIP), list of gates with counts (CSV), population statistics (CSV) |
+| Analysis | Sample list with groups (CSV), normalisation parameters |
 
-## Export and Publication Questions
+### Can I open my gates in FlowJo?
 
-### What format should I use for publication figures?
-{: .label .label-blue }
+No. The gate export lists names and counts, not coordinates. Export the gated FCS files instead.
 
-**A:** 
-- **PNG**: Good for web and presentations
-- **PDF**: Vector format, best for publications
-- **High resolution**: Use 300 DPI minimum for print publications
+### Can I get PDF or SVG figures?
 
-### Can I get publication-quality statistics?
-{: .label .label-blue }
+No. Interactive plots save as PNG with the camera icon, and marker heatmaps as 300 dpi PNG.
 
-**A:** CytoGateR provides population counts and percentages. For advanced statistics (p-values, effect sizes), export data and use statistical software like R, GraphPad Prism, or SPSS.
+### What should I report in a paper?
 
-### How do I cite CytoGateR in my paper?
-{: .label .label-green }
+CytoGateR's version, the cofactor, number of events, dimensionality reduction settings, clustering method and
+settings, and the population thresholds. Note them during the analysis: the app does not save them.
 
-**A:** Include the software name, version (if available), and the Helmy Lab as developers. Check with the lab for specific citation requirements and any associated publications.
+## Problems
 
-### Can I include my analysis parameters in publications?
-{: .label .label-blue }
-
-**A:** Yes, you should include key parameters for reproducibility:
-- Transformation cofactors
-- Dimensionality reduction parameters
-- Clustering algorithm and settings
-- Population identification thresholds
-
-## Troubleshooting Questions
-
-### Why is my analysis running slowly?
-{: .label .label-yellow }
-
-**A:** 
-- Large file sizes can slow processing
-- Try data sampling to reduce computational load
-- Close other browser tabs to free memory
-- Use Static mode for gating instead of Interactive mode
-
-### My gates aren't saving properly. What should I do?
-{: .label .label-red }
-
-**A:**
-- Ensure you click "Save Gate" after drawing
-- Check that you've entered a population name
-- Try refreshing the page and re-drawing
-- Clear your browser cache if problems persist
-
-### The compensation matrix looks wrong. How do I fix it?
-{: .label .label-red }
-
-**A:**
-- Check single-stain control quality
-- Verify file assignments are correct
-- Ensure controls have clear positive/negative populations
-- Try manual matrix editing for fine adjustments
-
-## Advanced Usage Questions
-
-### Can I write scripts to automate CytoGateR analysis?
-{: .label .label-yellow }
-
-**A:** Currently, CytoGateR is designed for interactive use through the web interface. Scripting capabilities may be added in future versions.
-
-### How do I handle batch effects in my data?
-{: .label .label-yellow }
-
-**A:**
-- Use consistent protocols across batches
-- Include control samples in each batch
-- Monitor for systematic differences between processing days
-- Consider normalizing to control samples
-
-### Can I analyze paired samples (before/after treatment)?
-{: .label .label-green }
-
-**A:** Yes, use Batch Analysis with appropriate grouping to compare paired samples. Export population statistics for paired statistical testing in external software.
-
-### How do I optimize parameters for my specific experiment type?
-{: .label .label-blue }
-
-**A:**
-- Start with default parameters
-- Use a representative subset of your data for optimization
-- Save successful parameter combinations as templates
-- Document your optimization process for reproducibility
-
----
-
-## Still Have Questions?
-
-### Getting Additional Help
-{: .label .label-green }
-
-If your question isn't answered here:
-
-1. **Check the documentation**: Review the relevant module documentation
-2. **Try the troubleshooting guide**: Many common issues have specific solutions
-3. **Contact the Helmy Lab**: Reach out for technical support or feature requests
-4. **Join the community**: Connect with other CytoGateR users for tips and advice
-
-### Feature Requests
-{: .label .label-purple }
-
-CytoGateR is actively developed. If you have suggestions for new features or improvements:
-
-- Contact the development team with detailed descriptions
-- Provide use cases for requested features
-- Share example data if relevant to your request
-
-### Reporting Bugs
-{: .label .label-red }
-
-When reporting issues:
-
-- Include browser type and version
-- Describe steps to reproduce the problem
-- Provide error messages if any
-- Include screenshots when helpful
+See [Troubleshooting](troubleshooting.html). To report a bug or ask for a feature, open an
+[issue on GitHub](https://github.com/Helmy-Lab/CytoGateR/issues) with the browser, the steps, the message and
+the file type and size. Do not attach patient data.
