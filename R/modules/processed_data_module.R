@@ -217,8 +217,7 @@ processedDataModuleServer <- function(id, app_state) {
       } else if (method == "MDS") {
         div(class = "method-controls", style = "background-color: #fff3e0; padding: 10px; border-radius: 5px; margin: 10px 0;",
           h6(icon("cog"), "MDS Parameters"),
-          p("MDS uses Euclidean distances by default."),
-          tags$small("Note: MDS can be slow for large datasets.")
+          p("MDS uses Euclidean distances.")
         )
       }
     })
@@ -394,9 +393,7 @@ processedDataModuleServer <- function(id, app_state) {
             pca_result <- prcomp(df_sel, scale. = TRUE)
             dimred <- pca_result$x[, 1:pca_components]
           } else if (dimred_method == "MDS") {
-            dist_matrix <- dist(df_sel)  # Euclidean distance by default
-            mds_result <- cmdscale(dist_matrix, k = 2)  # 2D projection
-            dimred <- mds_result
+            dimred <- classicalMDS(df_sel)
           }
           
           # Run clustering

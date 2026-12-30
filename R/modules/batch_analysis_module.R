@@ -475,8 +475,7 @@ batchAnalysisModuleServer <- function(id, app_state) {
       } else if (method == "MDS") {
         div(class = "method-controls", style = "background-color: #fff3e0; padding: 10px; border-radius: 5px; margin: 10px 0;",
           h6(icon("cog"), "MDS Parameters"),
-          p("MDS uses Euclidean distances by default."),
-          tags$small("Note: MDS can be slow for large datasets.")
+          p("MDS uses Euclidean distances.")
         )
       }
     })

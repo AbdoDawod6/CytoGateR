@@ -987,8 +987,7 @@ rawDataModuleServer <- function(id, app_state) {
       if ("MDS" %in% methods) {
         ui_elements[["mds"]] <- div(class = "method-controls",
           h6(icon("cog"), "MDS Parameters"),
-          p("MDS uses Euclidean distances by default."),
-          tags$small("Note: MDS can be slow for large datasets.")
+          p("MDS uses Euclidean distances.")
         )
       }
       
