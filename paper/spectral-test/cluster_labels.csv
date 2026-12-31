@@ -1,0 +1,49 @@
+"file","cluster","cells","pct","app_label","manual_label","manual_share"
+"4T1_Spleen",1,2564,12.8,"Unknown","Neutrophils",96.7
+"4T1_Spleen",2,1425,7.1,"CD8+ T cells","CD8 T cells",93.6
+"4T1_Spleen",3,1115,5.6,"Unknown","Unassigned",80.5
+"4T1_Spleen",4,3004,15,"CD4+ T cells","CD4 T cells",97.3
+"4T1_Spleen",5,637,3.2,"Unknown","Other myeloid",73.3
+"4T1_Spleen",6,490,2.5,"CD4+ T cells","CD4 T cells",92.2
+"4T1_Spleen",7,501,2.5,"Unknown","Neutrophils",89.4
+"4T1_Spleen",8,849,4.2,"Unknown","Other myeloid",54.9
+"4T1_Spleen",9,1186,5.9,"Unknown","Unassigned",59.1
+"4T1_Spleen",10,2723,13.6,"Unknown","Neutrophils",91.2
+"4T1_Spleen",11,5197,26,"B cells (CD19+)","B cells",67.1
+"4T1_Spleen",12,309,1.5,"Unknown","Other myeloid",62.1
+"4T1_Tumor",1,3306,16.5,"Unknown","Other myeloid",94.9
+"4T1_Tumor",2,2008,10,"Unknown","Other myeloid",50.4
+"4T1_Tumor",3,263,1.3,"CD8+ T cells","Unassigned",58.2
+"4T1_Tumor",4,1167,5.8,"CD4+ T cells","CD4 T cells",94.3
+"4T1_Tumor",5,395,2,"Unknown","Unassigned",90.6
+"4T1_Tumor",6,6036,30.2,"Unknown","Neutrophils",99.7
+"4T1_Tumor",7,22,0.1,"CD4+ T cells","Unassigned",68.2
+"4T1_Tumor",8,2240,11.2,"Unknown","Other myeloid",89.7
+"4T1_Tumor",9,388,1.9,"Unknown","Other myeloid",86.3
+"4T1_Tumor",10,1934,9.7,"Unknown","Other myeloid",97.6
+"4T1_Tumor",11,905,4.5,"Unknown","Other myeloid",93.7
+"4T1_Tumor",12,1336,6.7,"Unknown","Other myeloid",96.9
+"E0771_Spleen",1,794,4,"Unknown","Neutrophils",75.6
+"E0771_Spleen",2,382,1.9,"Unknown","Other myeloid",97.1
+"E0771_Spleen",3,1980,9.9,"CD8+ T cells","CD8 T cells",96.3
+"E0771_Spleen",4,2543,12.7,"CD4+ T cells","CD4 T cells",98.7
+"E0771_Spleen",5,383,1.9,"Unknown","Other myeloid",99.7
+"E0771_Spleen",6,154,0.8,"Total T cells","Unassigned",100
+"E0771_Spleen",7,693,3.5,"Unknown","Unassigned",93.4
+"E0771_Spleen",8,416,2.1,"Unknown","Unassigned",65.6
+"E0771_Spleen",9,12166,60.8,"B cells (CD19+)","B cells",86.7
+"E0771_Spleen",10,104,0.5,"Unknown","Unassigned",77.9
+"E0771_Spleen",11,283,1.4,"CD4+ T cells","CD4 T cells",94
+"E0771_Spleen",12,102,0.5,"Unknown","B cells",56.9
+"E0771_Tumor",1,2632,13.2,"Unknown","Other myeloid",99.2
+"E0771_Tumor",2,473,2.4,"Unknown","Other myeloid",99.6
+"E0771_Tumor",3,793,4,"Unknown","Neutrophils",93.3
+"E0771_Tumor",4,437,2.2,"CD8+ T cells","Unassigned",56.5
+"E0771_Tumor",5,701,3.5,"CD4+ T cells","CD4 T cells",96.4
+"E0771_Tumor",6,8914,44.6,"Unknown","Other myeloid",99.4
+"E0771_Tumor",7,1568,7.8,"Unknown","Unassigned",59.4
+"E0771_Tumor",8,164,0.8,"B cells (CD19+)","B cells",91.5
+"E0771_Tumor",9,306,1.5,"CD4+ T cells","CD4 T cells",97.1
+"E0771_Tumor",10,300,1.5,"Unknown","Other myeloid",51
+"E0771_Tumor",11,1003,5,"Unknown","Other myeloid",78.8
+"E0771_Tumor",12,2709,13.5,"Unknown","Other myeloid",99.6
