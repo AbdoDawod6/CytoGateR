@@ -28,6 +28,52 @@ QC_STATUS <- list(
 EM_DASH <- "&mdash;"
 
 
+#' Time units for flowAI's flow-rate check
+#'
+#' flowAI counts events in 0.1 s bins and stops if the file's $TIMESTEP is
+#' longer. $TIMESTEP is the unit of the time channel, not always its resolution:
+#' the Sony ID7000 writes seconds with decimals ($TIMESTEP = 1). Those times are
+#' given to flowAI in 0.01 s units. Times recorded only in whole long steps
+#' cannot be split, so their bins are one step wide.
+#'
+#' @return list(data, channel, scale, bin_seconds, key); times in data are the
+#'   file's times multiplied by scale (1 = unchanged), key is the $TIMESTEP
+#'   keyword that was changed to match
+qcTimeUnits <- function(flow_data, bin_seconds = 0.1) {
+  out  <- list(data = flow_data, scale = 1, bin_seconds = bin_seconds)
+  kw   <- flowCore::keyword(flow_data)
+  key  <- grep("TIMESTEP", names(kw), ignore.case = TRUE, value = TRUE)[1]   # as flowAI finds it
+  step <- if (is.na(key)) NA_real_ else suppressWarnings(as.numeric(kw[[key]]))
+  if (is.na(step) || step <= bin_seconds) return(out)
+
+  events  <- flowCore::exprs(flow_data)
+  channel <- grep("^time$", colnames(events), ignore.case = TRUE, value = TRUE)[1]
+  if (is.na(channel) || all(events[, channel] %% 1 == 0)) {
+    out$bin_seconds <- step
+    return(out)
+  }
+  out$key     <- key
+  out$channel <- channel
+  out$scale   <- step / 0.01
+  out$data    <- setQcTimes(flow_data, channel, events[, channel] * out$scale, key, "0.01")
+  out
+}
+
+
+# Replace a flowFrame's times and its $TIMESTEP. Written as plain assignments:
+# future scans every function the analysis uses, and fails on nested ones such
+# as pkg::keyword(x)[[key]] <- value.
+setQcTimes <- function(ff, channel, times, key, step) {
+  events <- flowCore::exprs(ff)
+  events[, channel] <- times
+  kw <- flowCore::keyword(ff)
+  kw[[key]] <- step
+  flowCore::exprs(ff) <- events
+  flowCore::keyword(ff) <- kw
+  ff
+}
+
+
 #' Run time-based quality control on a single flowFrame
 #'
 #' Wraps flowAI::flow_auto_qc. Unlike the previous implementation, this function
@@ -142,8 +188,10 @@ performQC <- function(flow_data, qc_settings = list()) {
   # NOTE: the argument is alphaFR, not alpha. The previous code passed `alpha=`,
   # which only worked via R partial argument matching — fragile and easy to break.
   qc_out <- tryCatch({
+    timed <- qcTimeUnits(flow_data)
     flowAI::flow_auto_qc(
-      flow_data,
+      timed$data,
+      second_fractionFR = timed$bin_seconds,
       alphaFR        = settings$alpha,
       html_report    = if (isTRUE(settings$write_report)) paste0("_", safe_name, "_QC") else FALSE,
       mini_report    = FALSE,
@@ -188,6 +236,13 @@ performQC <- function(flow_data, qc_settings = list()) {
         final_count = 0, removed_count = 0, removed_pct = 0, report_path = NULL
       )
     ))
+  }
+
+  # Back to the file's own time units.
+  if (timed$scale != 1) {
+    qc_out <- setQcTimes(qc_out, timed$channel,
+                         flowCore::exprs(qc_out)[, timed$channel] / timed$scale,
+                         timed$key, flowCore::keyword(flow_data)[[timed$key]])
   }
 
   final_count   <- nrow(qc_out)
@@ -284,19 +339,29 @@ ensurePandoc <- function() {
 }
 
 
+#' Error for a sample that failed quality control
+#'
+#' Carries performQC()'s metrics, so the app can show the counts and offer the
+#' anomaly report although the analysis stopped.
+qcError <- function(message, metrics) {
+  structure(class = c("cytogater_qc_error", "error", "condition"),
+            list(message = message, call = NULL, metrics = metrics))
+}
+
+
 #' Locate the HTML anomaly report flowAI wrote for a sample
 #'
 #' flowAI's report filename depends on the input identifier, so match on the
-#' sample token rather than assuming an exact name.
-#' @return Absolute path, or NULL if no report was produced.
+#' sample token performQC() puts in it rather than assuming an exact name.
+#' @return Absolute path, or NULL if no report was produced for this sample.
 locateQCReport <- function(report_dir, safe_name) {
   if (is.null(report_dir) || !dir.exists(report_dir)) return(NULL)
 
   candidates <- list.files(report_dir, pattern = "\\.html$", full.names = TRUE)
   if (length(candidates) == 0) return(NULL)
 
-  hit <- candidates[grepl(safe_name, basename(candidates), fixed = TRUE)]
-  chosen <- if (length(hit) > 0) hit else candidates
+  chosen <- candidates[grepl(safe_name, basename(candidates), fixed = TRUE)]
+  if (length(chosen) == 0) return(NULL)   # never another sample's report
 
   # Most recently written wins when several match.
   chosen[order(file.mtime(chosen), decreasing = TRUE)][1]
@@ -376,8 +441,12 @@ buildQCSummaryTable <- function(qc_metrics = NULL,
     stringsAsFactors = FALSE
   )
 
-  # Row 5 — final N
-  final_n <- if (!is.null(qc_metrics$final_count)) qc_metrics$final_count else NA_integer_
+  # Row 5 — final N (nothing is analysed after a QC error)
+  final_n <- if (!is.null(qc_metrics$final_count) && !identical(qc_status, QC_STATUS$ERROR)) {
+    qc_metrics$final_count
+  } else {
+    NA_integer_
+  }
   if (!is.na(final_n) && ld_applied && !is.na(ld_removed)) {
     final_n <- final_n - ld_removed
   }

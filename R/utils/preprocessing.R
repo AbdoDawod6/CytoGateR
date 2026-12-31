@@ -336,7 +336,8 @@ preprocessFlowData <- function(input_data, preprocessing_params = list()) {
     # §6.4 No Silent Fallbacks: if QC could not be applied, stop the pipeline
     # (the promise rejection handler shows the error in the UI).
     if (identical(qc_result$status, QC_STATUS$ERROR) || is.null(qc_result$data)) {
-      stop(qc_result$error %||% "Quality control failed for this sample.")
+      stop(qcError(qc_result$error %||% "Quality control failed for this sample.",
+                   qc_result$metrics))
     }
     results$qc_data <- qc_result$data
     results$metrics$qc <- qc_result$metrics

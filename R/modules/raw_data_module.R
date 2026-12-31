@@ -1145,8 +1145,8 @@ rawDataModuleServer <- function(id, app_state) {
             "<html><body style='font-family:sans-serif;padding:2em;'>",
             "<h3>No flowAI anomaly report available</h3>",
             if (!is.null(qcState()$report_note)) paste0("<p>", qcState()$report_note, "</p>") else
-            paste("<p>A report is generated only after quality control has run",
-                  "successfully on an FCS file. Run the analysis with",
+            paste("<p>A report is generated only when quality control has run",
+                  "on an FCS file. Run the analysis with",
                   "'Perform Quality Control' enabled, then download again.</p>"),
             "</body></html>"
           ), file)
@@ -1586,6 +1586,7 @@ rawDataModuleServer <- function(id, app_state) {
           results
           
         }, error = function(e) {
+          if (inherits(e, "cytogater_qc_error")) stop(e)   # keeps the QC metrics
           stop(paste("Computation error:", conditionMessage(e)))
         })
         
@@ -1618,28 +1619,31 @@ rawDataModuleServer <- function(id, app_state) {
         }
         
         results$plot_data <- plot_data
+        n_loaded <- nrow(results$raw_data)
         
         # Preserve flowSet structure for downstream gating module compatibility
         if (inherits(results$raw_data, "flowFrame")) {
           results$raw_data <- flowSet(results$raw_data)
         }
         
-        # Populate the QC summary panel from the pipeline metrics (2.2).
-        qc_metrics <- results$metrics$qc
-        if (!is.null(qc_metrics)) {
-          qcState(list(
-            metrics     = qc_metrics,
-            status      = qc_metrics$status %||% QC_STATUS$PASS,
-            error       = NULL,
-            livedead    = results$metrics$livedead,
-            gating      = results$metrics$gating,
-            sample_name = qc_metrics$sample_name %||% isolate(input$fcsFile$name),
-            report_path = qc_metrics$report_path,
-            report_note = qc_metrics$report_note
-          ))
-          if (!is.null(qc_metrics$report_note)) {
-            showNotification(qc_metrics$report_note, type = "warning", duration = 10)
-          }
+        # Populate the QC summary panel from the pipeline metrics (2.2). Every
+        # run replaces the panel, also with QC off, so it never shows an earlier
+        # run's result; the QC step is then "Skip" and removed nothing.
+        qc_ran     <- !is.null(results$metrics$qc)
+        qc_metrics <- results$metrics$qc %||%
+          list(initial_count = n_loaded, final_count = n_loaded, status = QC_STATUS$SKIP)
+        qcState(list(
+          metrics     = qc_metrics,
+          status      = qc_metrics$status %||% QC_STATUS$PASS,
+          error       = NULL,
+          livedead    = results$metrics$livedead,
+          gating      = results$metrics$gating,
+          sample_name = qc_metrics$sample_name %||% isolate(input$fcsFile$name),
+          report_path = qc_metrics$report_path,
+          report_note = qc_metrics$report_note
+        ))
+        if (!is.null(qc_metrics$report_note)) {
+          showNotification(qc_metrics$report_note, type = "warning", duration = 10)
         }
 
         # What steps 02-04 did on this run, in order.
@@ -1654,16 +1658,15 @@ rawDataModuleServer <- function(id, app_state) {
         processedData(results)
         removeNotification("run_msg")
         
-        if (!is.null(results$metrics)) {
-          qc_removed <- round(results$metrics$qc$removed_pct * 100, 1)
-          showNotification(
-            paste0("Analysis complete. QC removed ", qc_removed, "%. Analysing ",
-                   nrow(results$sampled_data), " cells."),
-            type = "message", duration = 5
-          )
+        qc_text <- if (qc_ran) {
+          paste0("QC removed ", round(qc_metrics$removed_pct * 100, 1), "%.")
         } else {
-          showNotification("Analysis complete.", type = "message", duration = 4)
+          "QC was off."
         }
+        showNotification(
+          paste("Analysis complete.", qc_text, "Analysing", nrow(results$sampled_data), "cells."),
+          type = "message", duration = 5
+        )
         
         # Promise error handler — catches any error thrown inside future_promise()
         # and surfaces it to the user. Without this, failures are silent and the
@@ -1680,12 +1683,20 @@ rawDataModuleServer <- function(id, app_state) {
 
         # QC failures are recorded in the panel as well as notified, so the
         # reason persists after the toast disappears (6.4 No Silent Fallbacks).
-        if (grepl("quality control|time-based QC|anomalous|QC failed",
-                  msg, ignore.case = TRUE)) {
-          cur <- qcState()
-          cur$status <- QC_STATUS$ERROR
-          cur$error  <- msg
-          qcState(cur)
+        # The anomaly report shows which events were flagged and why.
+        if (inherits(err, "cytogater_qc_error")) {
+          qcState(list(
+            metrics     = err$metrics,
+            status      = QC_STATUS$ERROR,
+            error       = msg,
+            livedead    = NULL,
+            sample_name = err$metrics$sample_name,
+            report_path = err$metrics$report_path,
+            report_note = err$metrics$report_note
+          ))
+          if (!is.null(err$metrics$report_note)) {
+            showNotification(err$metrics$report_note, type = "warning", duration = 10)
+          }
         }
 
         showNotification(

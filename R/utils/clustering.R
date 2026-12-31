@@ -237,7 +237,8 @@ scaleReference <- function(reference, scaled) {
 # name no marker used by the templates, or more than one, come back unmapped
 # (upper case), so they match no template.
 canonicalMarker <- function(label) {
-  patterns <- c(CD3 = "CD3", CD4 = "CD4", CD8 = "CD8A?", CD14 = "CD14", CD19 = "CD19",
+  patterns <- c(CD3 = "CD3", CD4 = "CD4", CD8 = "CD8A?", CD11B = "CD11B", CD11C = "CD11C",
+                CD14 = "CD14", CD19 = "CD19",
                 CD45RA = "CD45RA", CCR7 = "CCR7", CXCR3 = "CXCR3", CXCR5 = "CXCR5",
                 BCL6 = "BCL[- ]?6", FOXP3 = "FOXP3", KI67 = "KI[- ]?67",
                 MHCII = "MHC[- ]?(CLASS[- ]?)?II", LIVEDEAD = "LIVE.?DEAD|L/?D|VIABILITY")
@@ -305,7 +306,10 @@ identify_cell_populations <- function(cluster_centers, marker_names,
     stringsAsFactors = FALSE
   )
 
-  # Define cell population templates based on this panel
+  # Cell population templates. A cluster must be positive for every "high"
+  # marker; "medium" and "low" markers grade the confidence. Optional:
+  #   exclude    never this population if the cluster is positive for one of these
+  #   unless     template not used at all when the panel has one of these markers
   cell_population_templates <- list(
     "Total T cells" = list(
       high = c("CD3"),
@@ -318,9 +322,9 @@ identify_cell_populations <- function(cluster_centers, marker_names,
       low = c()
     ),
     "CD8+ T cells" = list(
-      high = c("CD3"),
+      high = c("CD3", "CD8"),
       medium = c(),
-      low = c("CD4")
+      low = c()
     ),
     "T helper 1 (TH1)" = list(
       high = c("CD3", "CD4", "CXCR3"),
@@ -337,20 +341,24 @@ identify_cell_populations <- function(cluster_centers, marker_names,
       medium = c(),
       low = c()
     ),
+    # Stand-in for panels without CD19. Monocytes, macrophages and dendritic
+    # cells carry MHC-II too, so their own markers rule it out.
     "B cells" = list(
       high = c("MHCII"),
       medium = c(),
-      low = c("CD3")
+      low = c("CD3"),
+      exclude = c("CD11B", "CD11C", "CD14"),
+      unless = "CD19"
     ),
 
     # -- PBMC memory/lineage panel additions (CD3/CD4/CD8/CD19/CD14/CD45RA/CCR7) --
-    # B cells and monocytes called directly off their defining markers,
-    # since this panel has them (the original template above proxies B
-    # cells off MHCII because its panel lacks CD19).
+    # B cells and monocytes called directly off their defining markers.
+    # CD11b rules out myeloid cells with a faint (background) CD19 signal.
     "B cells (CD19+)" = list(
       high = c("CD19"),
       medium = c(),
-      low = c("CD3", "CD14")
+      low = c("CD3", "CD14"),
+      exclude = c("CD11B")
     ),
     "Monocytes" = list(
       high = c("CD14"),
@@ -380,10 +388,7 @@ identify_cell_populations <- function(cluster_centers, marker_names,
       low = c("CCR7")
     ),
 
-    # CD8+ T cell memory/naive subsets (same scheme, called off the real
-    # CD8 marker this panel has -- more specific than the existing
-    # "CD8+ T cells" template above, which proxies off low CD4 for a
-    # panel that lacks CD8 entirely)
+    # CD8+ T cell memory/naive subsets (same scheme)
     "Naive CD8+ T cells" = list(
       high = c("CD3", "CD8", "CD45RA", "CCR7"),
       medium = c(),
@@ -415,6 +420,11 @@ identify_cell_populations <- function(cluster_centers, marker_names,
     labels[described] <- as.character(descriptions)[described]
   }
   mapped_markers <- vapply(labels, canonicalMarker, character(1), USE.NAMES = FALSE)
+
+  # Panels without CD8: CD4-negative T cells stand in for CD8+ T cells.
+  if (!"CD8" %in% mapped_markers) {
+    cell_population_templates[["CD8+ T cells"]] <- list(high = c("CD3"), medium = c(), low = c("CD4"))
+  }
 
   # z-scores of each marker: against the reference population when given,
   # else across the clusters
@@ -449,6 +459,9 @@ identify_cell_populations <- function(cluster_centers, marker_names,
       # one, the template cannot be checked (otherwise "Monocytes" would match
       # any CD3-CD19- cluster in a panel without CD14).
       if (!all(template$high %in% mapped_markers)) next
+      if (any(template$unless %in% mapped_markers)) next
+      excluded <- z_scores[i, mapped_markers %in% template$exclude]
+      if (any(excluded > high_threshold, na.rm = TRUE)) next
       score <- 0
       total_weight <- 0
       match_details <- c()

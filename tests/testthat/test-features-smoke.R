@@ -15,6 +15,48 @@ test_that("QC runs and summarises (§2.2)", {
   }
 })
 
+test_that("a sample is never given another sample's QC report", {
+  dir <- tempfile("qc_reports_"); dir.create(dir); on.exit(unlink(dir, recursive = TRUE))
+  file.create(file.path(dir, "anonymous_A.fcs_QC.html"))
+  expect_equal(basename(locateQCReport(dir, "A.fcs")), "anonymous_A.fcs_QC.html")
+  expect_null(locateQCReport(dir, "B.fcs"))
+})
+
+test_that("QC handles files whose time unit is long (Sony ID7000: $TIMESTEP = 1)", {
+  set.seed(1); n <- 20000
+  file_with <- function(time, step = "1") {
+    ff <- flowFrame(cbind(`FSC-A` = rnorm(n, 5e4, 5e3), `FL1-A` = rnorm(n, 1e3, 100), Time = sort(time)))
+    keyword(ff)[["$TIMESTEP"]] <- step; ff
+  }
+  quiet_qc <- function(ff, ...) performQC(ff, list(write_report = FALSE, ...))
+  seconds  <- runif(n, 0, 200)   # seconds with decimals, as the ID7000 writes them
+
+  # A steady recording passes, exactly as the same times in 0.01 s units do
+  sony <- file_with(seconds); fine <- sony
+  exprs(fine)[, "Time"] <- exprs(sony)[, "Time"] * 100; keyword(fine)[["$TIMESTEP"]] <- "0.01"
+  qc <- quiet_qc(sony)
+  expect_true(qc$status %in% c("Pass", "Warn"))
+  expect_equal(nrow(qc$data), nrow(quiet_qc(fine)$data))
+  # The kept events have the file's own times (flowCore stores single precision)
+  kept <- exprs(qc$data)[, "Time"]; own <- c(-Inf, exprs(sony)[, "Time"], Inf)
+  i <- findInterval(kept, own)
+  expect_lt(max(pmin(kept - own[i], own[i + 1] - kept)), 1e-4)
+  expect_equal(keyword(qc$data)[["$TIMESTEP"]], "1")
+
+  # An interrupted recording is still stopped
+  bad <- quiet_qc(file_with(c(runif(n * 0.7, 0, 100), runif(n * 0.3, 150, 160))))
+  expect_equal(bad$status, "Error")
+  expect_match(bad$error, "flagged")
+
+  # Whole-second times use 1 s bins; ordinary files are left alone
+  expect_equal(qcTimeUnits(file_with(floor(seconds)))$bin_seconds, 1)
+  expect_no_match(paste(quiet_qc(file_with(floor(seconds)))$error), "timestep")
+  for (step in c("0.01", "unknown")) {
+    ff <- file_with(floor(seconds * 100), step)
+    expect_identical(qcTimeUnits(ff), list(data = ff, scale = 1, bin_seconds = 0.1))
+  }
+})
+
 test_that("gaussNorm aligns multiple samples to a reference (§2.3)", {
   skip_if_not(exists("applyGaussNorm"), "applyGaussNorm not on branch")
   markers <- c("FL1-A","FL2-A","FL3-A")

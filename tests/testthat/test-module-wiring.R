@@ -132,6 +132,46 @@ test_that("Data Upload: QC runs, and every dimensionality reduction method retur
   expect_equal(nrow(res$plot_data), 1500)
 })
 
+test_that("Data Upload: the QC table always describes the latest run", {
+  testServer(rawDataModuleServer, args = list(app_state = make_app_state()), {
+    table_now <- function() {
+      st <- qcState()
+      buildQCSummaryTable(st$metrics, st$status, st$livedead, gating = st$gating)
+    }
+    # QC fails (no event may be removed): the flagged events are counted, and
+    # the report that explains them can be downloaded
+    raw_run_inputs(session, qc = TRUE, livedead = "LD-BV510", threshold = 1000)
+    session$setInputs(maxAnomalies = 0, run = 1)
+    run_promises(session)
+    failed <- table_now()
+    expect_equal(failed$Status[c(2, 5)], c("Error", "Error"))
+    expect_false(any(failed$Events[1:2] == EM_DASH))
+    expect_equal(failed$Events[3:5], rep(EM_DASH, 3))
+    report <- readLines(output$downloadQCReport, warn = FALSE)
+    if (ensurePandoc()) {
+      expect_false(any(grepl("No flowAI anomaly report", report)))
+      expect_true(any(grepl("flowAI|Quality Control", report)))
+    } else {
+      expect_true(any(grepl("pandoc was not found", report)))
+    }
+
+    # QC off, same file: the error goes, and the other steps are counted
+    session$setInputs(performQC = FALSE, run = 2)
+    run_promises(session)
+    tab <- table_now()
+    kept <- nrow(processedData()$pregate_data)
+    loaded <- processedData()$metrics$livedead$initial_count
+    expect_equal(tab$Status, c(EM_DASH, "Skip", "Pass", "Skip", "OK"))
+    expect_equal(tab$Events[c(1, 5)], format(c(loaded, kept), big.mark = ",", trim = TRUE))
+    expect_equal(tab$Events[2], EM_DASH)
+
+    # QC fails again: nothing left over from the run before
+    session$setInputs(performQC = TRUE, run = 3)
+    run_promises(session)
+    expect_equal(table_now(), failed)
+  })
+})
+
 test_that("Data Upload: live/dead filter removes events above the threshold", {
   res <- run_raw_analysis(make_app_state(), livedead = "LD-BV510", threshold = 1000)
   ld <- res$metrics$livedead

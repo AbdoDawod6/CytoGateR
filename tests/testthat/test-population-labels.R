@@ -108,10 +108,47 @@ test_that("channel numbers never decide a label; the file's descriptions do", {
   expect_true(all(without$Population == "Unknown"))
 })
 
+test_that("MHC-II+ myeloid cells are not called B cells", {
+  # Tumour-like clusters, as z-scores: MHC-II+ macrophages, CD11b+ cells with
+  # background CD19, B cells, and MHC-II+ CD11c+ dendritic cells.
+  z <- rbind(macrophage = c(-0.5, -0.1, 1.5, 0.8, 0.2),
+             dim_cd19   = c(-0.5,  1.1, 1.3, 0.8, 0.0),
+             b_cell     = c(-0.5,  3.5, 1.0, -1.1, -0.6),
+             dendritic  = c(-0.5, -0.2, 3.0, -0.2, 1.7))
+  colnames(z) <- c("CD3", "CD19", "MHC-II", "CD11b", "CD11c")
+  ref <- list(mean = setNames(rep(0, 5), colnames(z)), sd = setNames(rep(1, 5), colnames(z)))
+  label <- function(markers) {
+    identify_cell_populations(z[, markers], markers, reference = ref)$Population
+  }
+
+  # With CD19 measured it decides, and CD11b rules out the background signal
+  expect_equal(label(colnames(z)), c("Unknown", "Unknown", "B cells (CD19+)", "Unknown"))
+  # Without CD19, MHC-II stands in, except on cells with a myeloid marker
+  expect_equal(label(c("CD3", "MHC-II", "CD11b", "CD11c")),
+               c("Unknown", "Unknown", "B cells", "Unknown"))
+  # Neither CD19 nor a myeloid marker: MHC-II alone still decides
+  expect_equal(label(c("CD3", "MHC-II")), rep("B cells", 4))
+})
+
+test_that("CD8 decides the CD8+ T cell label when it is measured", {
+  # z-scores; MHC-II low, which used to make "Total T cells" win
+  z <- rbind(cd4 = c(1.8, 1.9, -0.4, -0.6), cd8 = c(1.7, -0.3, 2.5, -0.6),
+             double_negative = c(1.8, -0.6, -0.4, -0.6))
+  colnames(z) <- c("CD3", "CD4", "CD8", "MHC-II")
+  ref <- list(mean = setNames(rep(0, 4), colnames(z)), sd = setNames(rep(1, 4), colnames(z)))
+  label <- function(markers) {
+    identify_cell_populations(z[, markers], markers, reference = ref)$Population
+  }
+  expect_equal(label(colnames(z)), c("CD4+ T cells", "CD8+ T cells", "Total T cells"))
+  # Without CD8 in the panel, CD4-negative T cells still stand in for it
+  expect_equal(label(c("CD3", "CD4"))[c(1, 3)], c("CD4+ T cells", "CD8+ T cells"))
+})
+
 test_that("canonicalMarker() reads marker names out of channel labels", {
   labels <- c("CD3 FITC FITC-A" = "CD3", "FL11-A - MHC II AF647 APC-A" = "MHCII",
               "FL7-A - BCl6 PE PE-A" = "BCL6", "FL12-A - Foxp3 A700 APC-A700-A" = "FOXP3",
               "CD45RA-PE-Cy7" = "CD45RA", "CCR7-APC-H7" = "CCR7", "CD8a" = "CD8",
+              "CD11b : SparkYG-593 - Area" = "CD11B", "CD11c-PE" = "CD11C",
               "LD-BV510" = "LIVEDEAD", "Live Dead BV570" = "LIVEDEAD",
               "CD45" = "CD45", "CD38" = "CD38", "CD14/CD19 dump" = "CD14/CD19 DUMP",
               "FL5-A" = "FL5-A")
